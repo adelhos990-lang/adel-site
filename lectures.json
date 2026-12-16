@@ -1,3 +1,12 @@
 {
-  "lectures": []
+  "lectures": [
+    {
+      "id": "lec-1797463312656",
+      "title": "Lec.1 U.1 Part 1",
+      "desc": "فايل الحصة الاولى (جرامر)",
+      "video": "",
+      "date": "2026-12-17",
+      "pdf": "lec-01-lec-1-u-1-part-1.pdf"
+    }
+  ]
 }
