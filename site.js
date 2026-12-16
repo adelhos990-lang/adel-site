@@ -1,0 +1,274 @@
+/* Eng. Adel Hossam — site runtime */
+(function () {
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+  var esc = function (s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  };
+  var ICON = {
+    play: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5z"/></svg>',
+    pdf: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M9 15h6"/><path d="M9 11h2"/></svg>',
+    eye: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',
+    dl: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 11 5 5 5-5"/><path d="M5 21h14"/></svg>',
+    inbox: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h5l2 3h4l2-3h5"/><path d="M5 5h14l2 7v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-5z"/></svg>',
+    chev: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg>',
+    next: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>'
+  };
+  function loadJSON(path) {
+    return fetch(path + '?v=' + Date.now(), { cache: 'no-store' }).then(function (r) {
+      if (!r.ok) throw new Error('missing ' + path);
+      return r.json();
+    });
+  }
+  function fmtDate(iso) {
+    if (!iso) return '';
+    var d = new Date(iso);
+    if (isNaN(d)) return '';
+    try {
+      return new Intl.DateTimeFormat('ar-EG', { day: 'numeric', month: 'long', year: 'numeric' }).format(d);
+    } catch (e) { return iso; }
+  }
+  function safeUrl(u) {
+    u = String(u || '').trim();
+    if (/^https?:\/\//i.test(u)) return u;
+    if (/^(mailto:|tel:)/i.test(u)) return u;
+    return '';
+  }
+  function pad(n) { return n < 10 ? '0' + n : String(n); }
+
+  function videoInfo(url) {
+    var u = safeUrl(url);
+    if (!u) return null;
+    var m = u.match(/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{6,})/);
+    if (m) return { kind: 'youtube', id: m[1], url: u, label: 'YouTube' };
+    m = u.match(/drive\.google\.com\/(?:file\/d\/|open\?id=)([A-Za-z0-9_-]{10,})/);
+    if (m) return { kind: 'drive', id: m[1], url: u, label: 'Google Drive' };
+    m = u.match(/vimeo\.com\/(\d+)/);
+    if (m) return { kind: 'vimeo', id: m[1], url: u, label: 'Vimeo' };
+    return { kind: 'link', url: u, label: 'رابط الحصة' };
+  }
+
+  /* ---- site settings ---- */
+  function applySite() {
+    loadJSON('site.json').then(function (s) {
+      $$('[data-site]').forEach(function (el) {
+        var v = s[el.getAttribute('data-site')];
+        if (v) el.textContent = v;
+      });
+      $$('[data-photo]').forEach(function (wrap) {
+        var img = $('img', wrap);
+        if (!img) return;
+        img.alt = (s.name_ar || '') + ' — ' + (s.title_ar || '');
+        img.addEventListener('error', function () { wrap.classList.add('is-empty'); });
+        img.addEventListener('load', function () { wrap.classList.remove('is-empty'); });
+        if (s.photo) { img.src = s.photo; } else { wrap.classList.add('is-empty'); }
+      });
+      $$('[data-wa]').forEach(function (a) {
+        if (s.whatsapp) {
+          a.href = 'https://wa.me/' + String(s.whatsapp).replace(/[^\d]/g, '') +
+            '?text=' + encodeURIComponent('السلام عليكم يا هندسة، جاي من الموقع');
+          a.target = '_blank'; a.rel = 'noopener';
+        }
+      });
+      $$('[data-mail]').forEach(function (a) {
+        if (s.email) a.href = 'mailto:' + s.email; else a.style.display = 'none';
+      });
+      $$('[data-count]').forEach(function (el) {
+        loadJSON('lectures.json').then(function (d) {
+          var n = (d.lectures || []).length;
+          el.textContent = n === 0 ? 'لا يوجد بعد'
+            : n === 1 ? 'محاضرة واحدة'
+            : n === 2 ? 'محاضرتين'
+            : (n <= 10 ? n + ' محاضرات' : n + ' محاضرة');
+        }).catch(function () { el.textContent = ''; });
+      });
+      if (s.name_ar) document.title = document.title.replace('|', '|');
+    }).catch(function () { /* static defaults stay */ });
+  }
+
+  /* ---- lecture list (Secondary Three) ---- */
+  function renderLectureList() {
+    var box = $('#lecList');
+    if (!box) return;
+    var search = $('#lecSearch');
+    var items = [];
+    function card(l, i) {
+      var v = videoInfo(l.video), hasPdf = /^[\w./-]+\.pdf$/i.test(String(l.pdf || ''));
+      return '<a class="lec-card" href="lecture.html?id=' + encodeURIComponent(l.id || 'lec-' + (i + 1)) + '">' +
+        '<span class="num">' + pad(i + 1) + '<small>LEC</small></span>' +
+        '<span class="body"><h3>' + esc(l.title || ('Lec.' + (i + 1))) + '</h3>' +
+        (l.desc ? '<p>' + esc(l.desc) + '</p>' : '') +
+        '<span class="meta">' + (l.date ? '<span>' + esc(fmtDate(l.date)) + '</span>' : '') +
+        (v ? '<span class="tag">' + ICON.play + ' حصة</span>' : '') +
+        (hasPdf ? '<span class="tag">' + ICON.pdf + ' PDF</span>' : '') + '</span></span>' +
+        '<span class="chev">' + ICON.chev + '</span></a>';
+    }
+    function paint() {
+      var q = (search && search.value || '').trim().toLowerCase();
+      var list = items.filter(function (l) {
+        return !q || ((l.title || '') + ' ' + (l.desc || '')).toLowerCase().indexOf(q) > -1;
+      });
+      if (!items.length) {
+        box.innerHTML = '<div class="empty"><div class="ico">' + ICON.inbox + '</div>' +
+          '<h3>مفيش محاضرات لسه</h3><p>أول ما تنزل أول محاضرة هتلاقيها هنا على طول.</p></div>';
+        return;
+      }
+      if (!list.length) {
+        box.innerHTML = '<div class="empty"><div class="ico">' + ICON.inbox + '</div><h3>مفيش نتيجة</h3><p>جرّب كلمة تانية.</p></div>';
+        return;
+      }
+      box.innerHTML = list.map(function (l) { return card(l, items.indexOf(l)); }).join('');
+    }
+    loadJSON('lectures.json').then(function (d) {
+      items = d.lectures || [];
+      paint();
+    }).catch(function () {
+      box.innerHTML = '<div class="empty"><h3>مش قادر أحمّل قائمة المحاضرات</h3><p>افتح الصفحة من لينك الموقع، مش من ملف على الجهاز.</p></div>';
+    });
+    if (search) search.addEventListener('input', paint);
+  }
+
+  /* ---- single lecture page ---- */
+  function renderLecture() {
+    var page = $('#lecturePage');
+    if (!page) return;
+    var id = new URLSearchParams(location.search).get('id');
+    loadJSON('lectures.json').then(function (d) {
+      var items = d.lectures || [];
+      var i = -1;
+      for (var k = 0; k < items.length; k++) { if (String(items[k].id) === String(id)) { i = k; break; } }
+      if (i < 0 && items.length === 1) i = 0;
+      if (i < 0) {
+        page.innerHTML = '<div class="empty"><div class="ico">' + ICON.inbox + '</div>' +
+          '<h3>المحاضرة دي مش موجودة</h3><p>يمكن اتمسحت أو اللينك قديم.</p>' +
+          '<p style="margin-top:14px"><a class="chip solid" href="secondary-three.html">رجوع لكل المحاضرات</a></p></div>';
+        return;
+      }
+      var l = items[i], v = videoInfo(l.video);
+      var hasPdf = /^[\w./-]+\.pdf$/i.test(String(l.pdf || ''));
+      document.title = (l.title || 'محاضرة') + ' | م. عادل حسام';
+
+      var session = '';
+      if (v && v.kind === 'youtube') {
+        session = '<button class="video-card" id="videoCard" type="button" data-embed="https://www.youtube-nocookie.com/embed/' + esc(v.id) + '?autoplay=1&rel=0" data-url="' + esc(v.url) + '">' +
+          '<span class="poster" style="background-image:url(https://i.ytimg.com/vi/' + esc(v.id) + '/hqdefault.jpg)"></span>' +
+          '<span class="playbig">' + ICON.play + '</span>' +
+          '<span class="vlabel">' + esc(v.label) + ' · اضغط للتشغيل</span></button>';
+      } else if (v && v.kind === 'drive') {
+        session = '<a class="video-card linkcard" href="' + esc(v.url) + '" target="_blank" rel="noopener">' +
+          '<span class="playbig">' + ICON.play + '</span><span class="vlabel">افتح الحصة على Google Drive</span></a>';
+      } else if (v) {
+        session = '<a class="video-card linkcard" href="' + esc(v.url) + '" target="_blank" rel="noopener">' +
+          '<span class="playbig">' + ICON.play + '</span><span class="vlabel">افتح الحصة</span></a>';
+      } else {
+        session = '<div class="empty small"><h3>لسه مفيش لينك للحصة</h3><p>هيتحط هنا أول ما ينزل.</p></div>';
+      }
+
+      var pdf = '';
+      if (hasPdf) {
+        pdf = '<div class="pdf-actions">' +
+          '<a class="chip solid" href="' + esc(l.pdf) + '" target="_blank" rel="noopener">' + ICON.eye + ' افتح الملف</a>' +
+          '<a class="chip" href="' + esc(l.pdf) + '" download>' + ICON.dl + ' تحميل</a></div>' +
+          (window.innerWidth >= 900
+            ? '<button class="pdf-open" id="pdfOpen" type="button" data-src="' + esc(l.pdf) + '">' +
+              '<span class="pdf-open-ico">' + ICON.pdf + '</span>' +
+              '<span>اعرض الملف هنا</span></button>'
+            : '');
+      } else {
+        pdf = '<div class="empty small"><h3>لسه مفيش ملف PDF</h3><p>هيترفع هنا مع المحاضرة.</p></div>';
+      }
+
+      var prev = i > 0 ? items[i - 1] : null, next = i < items.length - 1 ? items[i + 1] : null;
+      var nav = '<div class="lec-nav">' +
+        (prev ? '<a class="chip" href="lecture.html?id=' + encodeURIComponent(prev.id) + '">' + ICON.next + ' ' + esc(prev.title || 'السابقة') + '</a>' : '<span></span>') +
+        (next ? '<a class="chip" href="lecture.html?id=' + encodeURIComponent(next.id) + '">' + esc(next.title || 'التالية') + ' ' + ICON.chev + '</a>' : '<span></span>') +
+        '</div>';
+
+      page.innerHTML =
+        '<div class="crumbs"><a href="index.html">الرئيسية</a><span>/</span>' +
+        '<a href="secondary-three.html">الصف الثالث الثانوي</a><span>/</span>' +
+        '<span style="opacity:1;color:var(--muted)">' + esc(l.title || 'محاضرة') + '</span></div>' +
+        '<div class="lec-head"><span class="num big">' + pad(i + 1) + '<small>LEC</small></span>' +
+        '<div><h1>' + esc(l.title || ('Lec.' + (i + 1))) + '</h1>' +
+        (l.desc ? '<p class="lead">' + esc(l.desc) + '</p>' : '') +
+        (l.date ? '<div class="meta"><span>' + esc(fmtDate(l.date)) + '</span></div>' : '') +
+        '</div></div>' +
+        '<div class="blocks">' +
+        '<section class="block"><div class="bhead"><span class="bico">' + ICON.play + '</span>' +
+        '<div><h2>الحصة</h2><span class="en">Session</span></div></div>' + session + '</section>' +
+        '<section class="block"><div class="bhead"><span class="bico">' + ICON.pdf + '</span>' +
+        '<div><h2>ملف المحاضرة</h2><span class="en">PDF</span></div></div>' + pdf + '</section>' +
+        '</div>' + nav;
+
+      var vc = $('#videoCard');
+      if (vc) {
+        vc.addEventListener('click', function () {
+          var frame = document.createElement('iframe');
+          frame.src = vc.getAttribute('data-embed');
+          frame.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture';
+          frame.allowFullscreen = true;
+          frame.setAttribute('title', l.title || 'حصة');
+          var wrap = document.createElement('div');
+          wrap.className = 'video-frame';
+          wrap.appendChild(frame);
+          vc.parentNode.replaceChild(wrap, vc);
+        });
+      }
+      var openBtn = $('#pdfOpen');
+      if (openBtn) {
+        openBtn.addEventListener('click', function () {
+          var f = document.createElement('iframe');
+          f.src = openBtn.getAttribute('data-src');
+          f.title = 'معاينة الملف';
+          var box = document.createElement('div');
+          box.className = 'pdf-preview';
+          box.appendChild(f);
+          openBtn.parentNode.replaceChild(box, openBtn);
+        });
+      }
+    }).catch(function () {
+      page.innerHTML = '<div class="empty"><h3>مش قادر أحمّل المحاضرة</h3><p>جرّب تحديث الصفحة.</p></div>';
+    });
+  }
+
+  /* ---- install as app ---- */
+  var deferredPrompt = null;
+  function setupInstall() {
+    var standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+    window.addEventListener('beforeinstallprompt', function (e) {
+      e.preventDefault();
+      deferredPrompt = e;
+      $$('[data-install]').forEach(function (b) { b.classList.remove('hidden'); });
+    });
+    $$('[data-install]').forEach(function (b) {
+      if (standalone) { b.classList.add('hidden'); }
+      b.addEventListener('click', function () {
+        if (deferredPrompt) {
+          deferredPrompt.prompt();
+          deferredPrompt.userChoice.then(function () { deferredPrompt = null; });
+        } else {
+          var tip = $('#installTip');
+          if (tip) { tip.classList.remove('hidden'); tip.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+        }
+      });
+    });
+    window.addEventListener('appinstalled', function () {
+      $$('[data-install]').forEach(function (b) { b.classList.add('hidden'); });
+    });
+  }
+
+  function registerSW() {
+    if (!('serviceWorker' in navigator)) return;
+    if (location.protocol === 'file:') return;
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('sw.js').catch(function () {});
+    });
+  }
+
+  document.addEventListener('DOMContentLoaded', function () {
+    applySite(); renderLectureList(); renderLecture(); setupInstall(); registerSW();
+    var y = $('#year'); if (y) y.textContent = new Date().getFullYear();
+  });
+})();

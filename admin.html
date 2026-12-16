@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>لوحة التحكم | م. عادل حسام</title>
+<meta name="theme-color" content="#070C16">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Tajawal:wght@700;800&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="admin.css">
+</head>
+<body>
+
+<header class="bar">
+  <div class="wrap">
+    <span class="mark">AH</span>
+    <div>
+      <h1>لوحة التحكم</h1>
+      <div class="sub">Adel Hossam · Site Admin</div>
+    </div>
+    <span class="sp"></span>
+    <span class="who" id="who"></span>
+    <a class="btn btn-ghost btn-sm" id="openSite" href="index.html" target="_blank" rel="noopener">الموقع</a>
+    <button class="btn btn-ghost btn-sm" id="gOut" type="button">خروج</button>
+  </div>
+</header>
+
+<div class="wrap">
+
+  <div id="gate" class="gate hidden">
+    <div class="card">
+      <h2>أول مرة تدخل</h2>
+      <p class="hint">املا الخانات دي مرة واحدة بس. البيانات بتتخزن على جهازك انت، ومش بتتبعت لحد.</p>
+      <form id="gateForm">
+        <label for="gOwner">اسم حسابك على GitHub</label>
+        <input id="gOwner" type="text" placeholder="adelhossam" autocomplete="username" required>
+        <label for="gRepo">اسم الريبو (المشروع)</label>
+        <input id="gRepo" type="text" placeholder="adel-site" required>
+        <label for="gBranch">الفرع</label>
+        <input id="gBranch" type="text" value="main">
+        <label for="gToken">التوكن (Personal access token)</label>
+        <input id="gToken" type="password" placeholder="github_pat_..." autocomplete="off" required>
+        <p class="note">التوكن بتجيبه من GitHub: Settings → Developer settings → Personal access tokens → Fine-grained tokens. خليه على الريبو ده بس، وبصلاحية <code>Contents: Read and write</code>.</p>
+        <div class="actions">
+          <button class="btn btn-gold" id="gSave" type="submit">تحقق وابدأ</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="app" class="hidden">
+    <div class="tabs">
+      <button type="button" data-tab="lec" class="on">المحاضرات</button>
+      <button type="button" data-tab="settings">بيانات الموقع</button>
+    </div>
+
+    <div data-panel="lec">
+      <div class="card">
+        <h2 id="formTitle">إضافة محاضرة جديدة</h2>
+        <p class="hint">عنوان + لينك الحصة + ملف الـ PDF. المحاضرة بتنزل في القائمة بصفحتها على طول.</p>
+        <form id="lecForm">
+          <div class="row two">
+            <div>
+              <label for="pTitle">عنوان المحاضرة</label>
+              <input id="pTitle" type="text" placeholder="Lec.1 — Unit 1" required>
+            </div>
+            <div>
+              <label for="pDate">التاريخ</label>
+              <input id="pDate" type="date">
+            </div>
+          </div>
+          <label for="pVideo">لينك الحصة (يوتيوب أو درايف)</label>
+          <input id="pVideo" type="url" placeholder="https://www.youtube.com/watch?v=...">
+          <p class="note">يوتيوب هيتشغّل جوه الصفحة نفسها. درايف هيفتح في تاب جديد. سيبها فاضية لو الحصة لسه.</p>
+          <label for="pDesc">وصف قصير (اختياري)</label>
+          <textarea id="pDesc" placeholder="مثال: الشرح كامل + ملخص آخر الملف."></textarea>
+          <label for="pFile">ملف الـ PDF (أقصى حجم 25 ميجا)</label>
+          <input id="pFile" type="file" accept="application/pdf,.pdf">
+          <p class="note">لو بتعدّل محاضرة موجودة وسايب الملف فاضي، الملف القديم هيفضل زي ما هو.</p>
+          <div class="progress hidden" id="pProg"><i></i></div>
+          <div class="actions">
+            <button class="btn btn-gold" id="pSave" type="submit">حفظ المحاضرة</button>
+            <button class="btn btn-ghost hidden" id="pCancel" type="button">إلغاء التعديل</button>
+          </div>
+        </form>
+      </div>
+      <div class="card">
+        <h2>المحاضرات المنشورة</h2>
+        <p class="hint">الترتيب هنا هو الترتيب اللي الطلبة هيشوفوه في صفحة الصف الثالث الثانوي.</p>
+        <div id="lecList"></div>
+      </div>
+    </div>
+
+    <div data-panel="settings" class="hidden">
+      <div class="card">
+        <h2>بيانات الموقع</h2>
+        <p class="hint">الاسم والوصف والصورة اللي على الصفحة الرئيسية.</p>
+        <form id="siteForm">
+          <div class="row two">
+            <div>
+              <label for="s_name_ar">الاسم بالعربي</label>
+              <input id="s_name_ar" type="text" placeholder="عادل حسام">
+            </div>
+            <div>
+              <label for="s_name_en">الاسم بالإنجليزي</label>
+              <input id="s_name_en" type="text" placeholder="Adel Hossam">
+            </div>
+          </div>
+          <div class="row two">
+            <div>
+              <label for="s_title_ar">اللقب / الوظيفة</label>
+              <input id="s_title_ar" type="text" placeholder="مدرس اللغة الإنجليزية والرياضيات">
+            </div>
+            <div>
+              <label for="s_title_en">اللقب بالإنجليزي</label>
+              <input id="s_title_en" type="text" placeholder="English &amp; Math Teacher">
+            </div>
+          </div>
+          <label for="s_tagline_ar">جملة قصيرة تحت الاسم</label>
+          <input id="s_tagline_ar" type="text" placeholder="شرح مبسّط، ملفات واضحة…">
+          <label for="s_bio_ar">نبذة (اختياري)</label>
+          <textarea id="s_bio_ar"></textarea>
+          <div class="row three">
+            <div>
+              <label for="s_phone">رقم الموبايل</label>
+              <input id="s_phone" type="tel" placeholder="01559571107">
+            </div>
+            <div>
+              <label for="s_whatsapp">واتساب (بصيغة دولية)</label>
+              <input id="s_whatsapp" type="tel" placeholder="20155957107">
+            </div>
+            <div>
+              <label for="s_email">إيميل (اختياري)</label>
+              <input id="s_email" type="email" placeholder="you@example.com">
+            </div>
+          </div>
+          <label for="s_photo">صورتك (لو عايز تغيّرها)</label>
+          <input id="s_photo" type="file" accept="image/*">
+          <img id="photoPreview" class="hidden" alt="الصورة الحالية" style="margin-top:12px;border-radius:14px;max-width:220px;border:1px solid var(--line)">
+          <div class="actions">
+            <button class="btn btn-gold" id="sSave" type="submit">حفظ البيانات</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <p class="note" style="padding-bottom:30px">بعد أي حفظ، الموقع بياخد من 30 لـ 60 ثانية لحد ما التعديل يظهر للطلبة. اعمل تحديث للصفحة بعدها.</p>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+<script src="admin.js"></script>
+</body>
+</html>
