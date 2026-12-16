@@ -54,6 +54,7 @@
   <div id="app" class="hidden">
     <div class="tabs">
       <button type="button" data-tab="lec" class="on">المحاضرات</button>
+      <button type="button" data-tab="exam">الامتحانات</button>
       <button type="button" data-tab="settings">بيانات الموقع</button>
     </div>
 
@@ -62,6 +63,11 @@
         <h2 id="formTitle">إضافة محاضرة جديدة</h2>
         <p class="hint">عنوان + لينك الحصة + ملف الـ PDF. المحاضرة بتنزل في القائمة بصفحتها على طول.</p>
         <form id="lecForm">
+          <label for="pGrade">الصف</label>
+          <select id="pGrade">
+            <option value="three">الثالث الثانوي</option>
+            <option value="two">الثاني الثانوي</option>
+          </select>
           <div class="row two">
             <div>
               <label for="pTitle">عنوان المحاضرة</label>
@@ -91,6 +97,58 @@
         <h2>المحاضرات المنشورة</h2>
         <p class="hint">الترتيب هنا هو الترتيب اللي الطلبة هيشوفوه في صفحة الصف الثالث الثانوي.</p>
         <div id="lecList"></div>
+      </div>
+    </div>
+
+    <div data-panel="exam" class="hidden">
+      <div class="card">
+        <h2 id="exFormTitle">إضافة امتحان جديد</h2>
+        <p class="hint">عنوان الامتحان + الأسئلة. الطالب بيحل ويطلعله درجته على طول، ومفيش حاجة بتتسجل عندك.</p>
+        <form id="exForm">
+          <label for="eTitle">عنوان الامتحان</label>
+          <input id="eTitle" type="text" placeholder="امتحان Unit 1" required>
+          <label for="eGrade">الصف</label>
+          <select id="eGrade">
+            <option value="three">الثالث الثانوي</option>
+            <option value="two">الثاني الثانوي</option>
+          </select>
+          <div class="row two">
+            <div>
+              <label for="eLecture">مرتبط بمحاضرة (اختياري)</label>
+              <select id="eLecture"><option value="">بدون</option></select>
+            </div>
+            <div>
+              <label for="eDesc">وصف قصير (اختياري)</label>
+              <input id="eDesc" type="text" placeholder="١٠ أسئلة اختيار من متعدد">
+            </div>
+          </div>
+
+          <label style="margin-top:14px">الأسئلة</label>
+          <div id="qList"></div>
+          <div class="actions" style="margin-top:10px">
+            <button class="btn btn-ghost" id="qAdd" type="button">+ أضيف سؤال</button>
+          </div>
+
+          <details class="paste">
+            <summary>لصق أسئلة كتير مرة واحدة</summary>
+            <p class="note">كل سؤال في سطر لوحده، والأجزاء بينهم <code>|</code>:<br>
+              السؤال | اختيار ١ | اختيار ٢ | اختيار ٣ | اختيار ٤ | رقم الإجابة الصح (١-٤)<br>
+              أو بدل الرقم، حط <code>*</code> قبل الاختيار الصح. الاختيار الرابع مش إجباري.</p>
+            <textarea id="ePaste" rows="5" placeholder="Choose: She ___ to school every day. | go | goes | going | gone | 2"></textarea>
+            <div class="actions"><button class="btn btn-ghost" id="ePasteGo" type="button">حوّلهم لأسئلة</button></div>
+          </details>
+
+          <div class="progress hidden" id="eProg"><i></i></div>
+          <div class="actions">
+            <button class="btn btn-gold" id="eSave" type="submit">حفظ الامتحان</button>
+            <button class="btn btn-ghost hidden" id="eCancel" type="button">إلغاء التعديل</button>
+          </div>
+        </form>
+      </div>
+      <div class="card">
+        <h2>الامتحانات المنشورة</h2>
+        <p class="hint">الترتيب هنا هو الترتيب اللي الطلبة هيشوفوه في صفحة الامتحانات.</p>
+        <div id="exList"></div>
       </div>
     </div>
 
@@ -126,11 +184,11 @@
           <div class="row three">
             <div>
               <label for="s_phone">رقم الموبايل</label>
-              <input id="s_phone" type="tel" placeholder="01559571107">
+              <input id="s_phone" type="tel" placeholder="01283858059">
             </div>
             <div>
               <label for="s_whatsapp">واتساب (بصيغة دولية)</label>
-              <input id="s_whatsapp" type="tel" placeholder="20155957107">
+              <input id="s_whatsapp" type="tel" placeholder="201283858059">
             </div>
             <div>
               <label for="s_email">إيميل (اختياري)</label>

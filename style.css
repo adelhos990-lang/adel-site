@@ -49,6 +49,13 @@ button{font-family:inherit}
 .topnav a.cta{color:#1a1206;font-weight:700;background:linear-gradient(145deg,#F7DCA4,#D8A94F);padding:9px 16px;box-shadow:0 12px 30px -16px rgba(242,200,121,.9)}
 .hide-sm{display:none}
 @media(min-width:720px){.hide-sm{display:inline-flex}}
+.topnav .sm{display:inline}
+.topnav .lg{display:none}
+@media(min-width:720px){.topnav .sm{display:none}.topnav .lg{display:inline}}
+.grp{display:flex;align-items:center;gap:12px;margin:26px 0 4px}
+.grp .grp-t{font-family:var(--font-dis);font-weight:800;font-size:16px;color:#EDE3CF;white-space:nowrap}
+.grp i{flex:1;height:1px;background:var(--line)}
+.grp:first-child{margin-top:6px}
 
 /* hero */
 .hero{padding:34px 0 6px}
@@ -98,7 +105,7 @@ section{padding:46px 0}
 .sec-head h2{font-family:var(--font-dis);font-weight:800;font-size:clamp(1.3rem,4.6vw,1.85rem);margin:0;letter-spacing:-.01em}
 .sec-head p{margin:6px 0 0;color:var(--muted-2);font-size:13.5px}
 .features{display:grid;gap:14px}
-@media(min-width:760px){.features{grid-template-columns:repeat(3,1fr)}}
+@media(min-width:760px){.features{grid-template-columns:repeat(4,1fr)}}
 .feature{padding:22px;border-radius:var(--r-md);border:1px solid var(--line);background:var(--card);transition:.22s}
 .feature:hover{border-color:rgba(242,200,121,.3);background:var(--card-2);transform:translateY(-3px)}
 .feature .ico{width:44px;height:44px;border-radius:13px;display:grid;place-items:center;margin-bottom:14px;
@@ -263,3 +270,73 @@ footer{margin-top:44px;border-top:1px solid var(--line);padding:30px 0 40px;colo
 .pdf-open-ico{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;color:var(--gold);
   background:var(--gold-soft);border:1px solid rgba(242,200,121,.24)}
 .pdf-open-ico svg{width:15px;height:15px}
+
+/* ---------- exams (public) ---------- */
+.q-list{display:grid;gap:14px;margin-top:6px}
+.qcard{padding:16px;border-radius:var(--r-md);border:1px solid var(--line);background:var(--card);transition:.2s}
+.qcard.is-right{border-color:rgba(74,222,128,.4)}
+.qcard.is-wrong{border-color:rgba(248,113,113,.4)}
+.qtop{display:flex;gap:11px;align-items:flex-start;margin-bottom:12px}
+.qn{flex:0 0 auto;width:30px;height:30px;border-radius:9px;display:grid;place-items:center;
+  font-family:var(--font-en);font-weight:700;font-size:12px;color:#F3E3C2;
+  background:var(--gold-soft);border:1px solid rgba(242,200,121,.26)}
+.is-right .qn{color:#D6F5DE;background:rgba(74,222,128,.14);border-color:rgba(74,222,128,.4)}
+.is-wrong .qn{color:#FBD5D5;background:rgba(248,113,113,.14);border-color:rgba(248,113,113,.4)}
+.qt{font-size:14.5px;line-height:1.8;font-weight:600;color:var(--text)}
+.opts{display:grid;gap:8px}
+.opt{display:flex;align-items:center;gap:10px;width:100%;text-align:start;padding:11px 13px;border-radius:11px;
+  border:1px solid var(--line-2);background:rgba(255,255,255,.02);color:var(--muted);
+  font-family:inherit;font-size:13.5px;line-height:1.6;cursor:pointer;transition:.15s}
+.opt:hover{border-color:rgba(242,200,121,.4);background:rgba(255,255,255,.045)}
+.opt .mk{flex:0 0 auto;width:20px;height:20px;border-radius:50%;border:1.5px solid rgba(255,255,255,.28);display:grid;place-items:center}
+.opt .mk i{width:8px;height:8px;border-radius:50%;background:transparent}
+.opt.sel{border-color:rgba(242,200,121,.62);background:rgba(242,200,121,.1);color:#F6E7C6}
+.opt.sel .mk{border-color:var(--gold)}
+.opt.sel .mk i{background:var(--gold)}
+.opt.right{border-color:rgba(74,222,128,.55);background:rgba(74,222,128,.1);color:#D6F5DE}
+.opt.right .mk{border-color:#4ADE80}
+.opt.right .mk i{background:#4ADE80}
+.opt.wrong{border-color:rgba(248,113,113,.55);background:rgba(248,113,113,.1);color:#FBD5D5}
+.opt.wrong .mk{border-color:#F87171}
+.opt.wrong .mk i{background:#F87171}
+.opt:disabled{cursor:default}
+.qnote{display:grid;gap:4px;margin-top:12px;padding-top:11px;border-top:1px solid var(--line);font-size:12.5px;color:var(--muted-2)}
+.qnote b{display:flex;align-items:center;gap:6px;font-size:12.5px}
+.qnote b svg{width:14px;height:14px}
+.qnote.ok b{color:#7BE3A0}
+.qnote.no b{color:#F79A9A}
+.qnote em{font-style:normal;color:var(--muted);line-height:1.7}
+
+body.has-bar{padding-bottom:86px}
+.exam-bar{position:fixed;inset-inline:0;bottom:0;z-index:60;background:rgba(6,10,18,.92);
+  backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-top:1px solid var(--line);
+  padding-block:12px;padding-bottom:calc(12px + env(safe-area-inset-bottom))}
+.exam-bar-in{display:flex;align-items:center;gap:12px;justify-content:space-between}
+.exam-prog{font-size:13px;color:var(--muted-2)}
+.exam-prog.done{color:var(--gold)}
+.exam-prog.warn{color:#F79A9A}
+.exam-bar .btn{padding:12px 20px;font-size:14px}
+
+.result{margin:0 0 22px;padding:24px 20px;border-radius:var(--r-lg);text-align:center;
+  border:1px solid rgba(242,200,121,.34);background:linear-gradient(160deg,rgba(242,200,121,.12),rgba(255,255,255,.03))}
+.result.good{border-color:rgba(74,222,128,.42);background:linear-gradient(160deg,rgba(74,222,128,.13),rgba(255,255,255,.03))}
+.result.low{border-color:rgba(248,113,113,.42);background:linear-gradient(160deg,rgba(248,113,113,.12),rgba(255,255,255,.03))}
+.result .en{color:var(--gold-2);font-size:10px;letter-spacing:.2em}
+.result .score{font-family:var(--font-en);font-weight:700;font-size:46px;line-height:1.15;margin-top:4px;color:#F6E7C6}
+.result .score span{font-size:22px;color:var(--muted-2)}
+.result .pct{font-family:var(--font-en);font-size:13px;color:var(--muted);letter-spacing:.08em}
+.result .rmsg{margin:10px auto 0;max-width:34ch;font-size:13.5px;color:var(--muted)}
+.racts{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:18px}
+@media(min-width:760px){
+  .result{padding:30px}
+  .result .score{font-size:58px}
+}
+
+/* exam chips on a lecture page */
+.exam-chips{display:flex;flex-wrap:wrap;gap:8px}
+
+/* tag pill anywhere (lecture/exam heads), and clean bidi for mixed AR/EN text */
+.tag{display:inline-flex;align-items:center;gap:5px;font-size:10.5px;padding:3px 9px;border-radius:999px;
+  border:1px solid rgba(242,200,121,.3);color:var(--gold);background:var(--gold-soft)}
+.tag svg{width:12px;height:12px;flex:0 0 auto}
+.qt,.opt .ot,.qnote,.qnote em{unicode-bidi:plaintext;text-align:start}

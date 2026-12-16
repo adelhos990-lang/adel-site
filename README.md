@@ -1,6 +1,10 @@
-# منصة م. عادل حسام — الصف الثالث الثانوي
+# منصة م. عادل حسام — الثاني والثالث الثانوي
 
-Static site. One lecture = one page holding the session video + the PDF.
+Static site. Two grades (الثالث الثانوي and الثاني الثانوي), each with its own
+lecture list and its own exams. One lecture = one page holding the session
+video + the PDF. One exam = one page of multiple-choice questions with an
+instant score. Exams are reached from inside the grade, not from a separate
+section: the grade page holds the lectures and then that grade's exams.
 No build step, no framework, no server. Host it free on GitHub Pages.
 
 **Flat layout on purpose:** every file sits in the repo root, no subfolders.
@@ -10,16 +14,19 @@ the zip on Android, select all files in the picker and upload them in one go.
 ## Files
 
 ```
-index.html              homepage (name, photo, entry to Secondary Three)
-secondary-three.html    the lecture list (Lec.1, Lec.2, ...)
+index.html              homepage (name, photo, the two grade cards)
+secondary-three.html    lecture list — الثالث الثانوي
+secondary-two.html      lecture list — الثاني الثانوي
 lecture.html            one lecture page, reads ?id=lec-1
-admin.html              control panel (add / edit / delete lectures)
+exam.html               one exam, reads ?id=exam-1 (questions + score)
+admin.html              control panel (lectures, exams, site data)
 manifest.webmanifest    makes the site installable as an app
 sw.js                   service worker (offline + fast repeat loads)
 style.css  admin.css    styles
-site.js    admin.js     scripts
+site.js    exams.js    admin.js     scripts
 site.json               name, titles, tagline, phone, whatsapp, photo
 lectures.json           the lecture list
+exams.json              the exams and their questions
 adel-hossam.jpg         photo
 icon-192.png  icon-512.png  icon-maskable-512.png  apple-touch-icon.png  favicon.svg
 README.md
@@ -28,10 +35,30 @@ README.md
 Uploaded PDFs and a replacement photo also land in the repo root
 (`lec-01-....pdf`, `photo-<timestamp>.jpg`), because there are no subfolders.
 
+## Grades
+
+Two grades share one codebase. Every lecture and every exam carries a `grade`:
+`"three"` (الثالث الثانوي) or `"two"` (الثاني الثانوي). Anything without a
+`grade` counts as `"three"`, so older entries keep working.
+
+- `secondary-three.html` lists `grade: "three"` lectures, `secondary-two.html`
+  lists `grade: "two"`.
+- Each grade page ends with its own exams section (`#gradeExams`), rendered by
+  `exams.js` from the exams whose `grade` matches the page's `data-grade`.
+  There is no separate all-exams page.
+- `lecture.html` follows the lecture's own grade for its breadcrumbs and its
+  previous/next links, so the two grades never mix.
+- The admin page has a `الصف` select on both forms.
+
+Adding a third grade later means one more list page (copy `secondary-two.html`,
+change `data-grade` and the wording) plus a label in `site.js`/`exams.js`/
+`admin.js` and the select options.
+
 ## Adding a lecture
 
 Open `https://USERNAME.github.io/adel-site/admin.html`, fill:
 
+- الصف — الثالث الثانوي or الثاني الثانوي
 - عنوان المحاضرة — e.g. `Lec.1 — Unit 1: Present Perfect`
 - التاريخ
 - لينك الحصة — a YouTube link (plays inside the page) or a Drive link (opens in a new tab)
@@ -46,6 +73,36 @@ Identity — that stack is deprecated and its GitHub backend needs an OAuth rela
 that would have to be hosted somewhere. The token lives in the browser's
 localStorage on the teacher's device only.
 
+## Adding an exam
+
+Tab `الامتحانات` in the admin page:
+
+- عنوان الامتحان — e.g. `امتحان Unit 1`
+- الصف — picks up the linked lecture's grade automatically
+- مرتبط بمحاضرة — optional; if picked, the exam also shows on that lecture page
+- وصف قصير — optional
+- questions: `+ أضيف سؤال`, type the question, 2–4 options, tick the radio of the
+  correct one, optional `توضيح الإجابة` shown to the student after submitting
+- `حفظ الامتحان` (or `حفظ التعديل` when editing)
+
+Bulk paste (`الصق أسئلة كتير مرة واحدة`) takes one question per line:
+
+```
+She ___ to school. | go | goes | going | gone | 2
+```
+
+`|` separates the question from its options; a trailing 1-based number is the
+correct option. Instead of the number you can put `*` before the correct option.
+Max 4 options per question.
+
+The student opens a grade page, scrolls to `امتحانات الصف`, picks an exam,
+answers, presses `سلّم الامتحان`
+and sees the score plus the right answer for each question. Everything is graded
+in the browser: nothing is sent anywhere, and the teacher does not see who took
+an exam or what they scored. The correct answers live in `exams.json` in the
+public repo, so treat these as practice/revision quizzes, not exams that carry
+marks.
+
 ## Data shape
 
 `lectures.json`
@@ -55,6 +112,7 @@ localStorage on the teacher's device only.
   "lectures": [
     {
       "id": "lec-1",
+      "grade": "three",
       "title": "Lec.1 — Unit 1: Present Perfect",
       "date": "2026-12-17",
       "video": "https://www.youtube.com/watch?v=...",
@@ -65,9 +123,37 @@ localStorage on the teacher's device only.
 }
 ```
 
-Order in the file = order on the page. `video` accepts YouTube, Drive, Vimeo,
+`grade` is `"three"` or `"two"` (missing = `"three"`). Order in the file = order
+on the page. `video` accepts YouTube, Drive, Vimeo,
 or any link (anything unknown renders as an "open the session" card).
 `pdf` is a bare filename in the repo root.
+
+`exams.json`
+
+```json
+{
+  "exams": [
+    {
+      "id": "exam-1",
+      "grade": "three",
+      "title": "امتحان Unit 1",
+      "lecture": "lec-1",
+      "desc": "6 أسئلة اختيار من متعدد على أول محاضرة",
+      "questions": [
+        {
+          "q": "Choose the correct answer: She ______ to school every day.",
+          "options": ["go", "goes", "going", "gone"],
+          "answer": 1,
+          "why": "مع he / she / it بنزود s في المضارع البسيط."
+        }
+      ]
+    }
+  ]
+}
+```
+
+`answer` is the 0-based index of the correct option. `lecture` is optional and
+matches a `lectures.json` id. `why` is optional.
 
 ## Video
 

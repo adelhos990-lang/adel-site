@@ -14,7 +14,8 @@
     dl: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 11 5 5 5-5"/><path d="M5 21h14"/></svg>',
     inbox: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h5l2 3h4l2-3h5"/><path d="M5 5h14l2 7v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-5z"/></svg>',
     chev: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg>',
-    next: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>'
+    next: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>',
+    exam: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6a1 1 0 0 1 1 1v1H8V4a1 1 0 0 1 1-1z"/><path d="M8 5H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><path d="m9 13 2 2 4-4"/></svg>'
   };
   function loadJSON(path) {
     return fetch(path + '?v=' + Date.now(), { cache: 'no-store' }).then(function (r) {
@@ -37,6 +38,9 @@
     return '';
   }
   function pad(n) { return n < 10 ? '0' + n : String(n); }
+  var GRADE_LABEL = { three: 'الثالث الثانوي', two: 'الثاني الثانوي' };
+  function gradeOf(x) { return x && x.grade === 'two' ? 'two' : 'three'; }
+  function gradePage(g) { return g === 'two' ? 'secondary-two.html' : 'secondary-three.html'; }
 
   function videoInfo(url) {
     var u = safeUrl(url);
@@ -75,9 +79,17 @@
       $$('[data-mail]').forEach(function (a) {
         if (s.email) a.href = 'mailto:' + s.email; else a.style.display = 'none';
       });
+      $$('[data-exam-count]').forEach(function (el) {
+        loadJSON('exams.json').then(function (d) {
+          var g = el.getAttribute('data-exam-count');
+          var n = (d.exams || []).filter(function (x) { return !g || g === 'all' || gradeOf(x) === g; }).length;
+          el.textContent = n === 0 ? 'لا يوجد بعد' : (n === 1 ? 'امتحان واحد' : n + ' امتحانات');
+        }).catch(function () { el.textContent = ''; });
+      });
       $$('[data-count]').forEach(function (el) {
         loadJSON('lectures.json').then(function (d) {
-          var n = (d.lectures || []).length;
+          var g = el.getAttribute('data-count');
+          var n = (d.lectures || []).filter(function (x) { return !g || g === 'all' || gradeOf(x) === g; }).length;
           el.textContent = n === 0 ? 'لا يوجد بعد'
             : n === 1 ? 'محاضرة واحدة'
             : n === 2 ? 'محاضرتين'
@@ -88,10 +100,11 @@
     }).catch(function () { /* static defaults stay */ });
   }
 
-  /* ---- lecture list (Secondary Three) ---- */
+  /* ---- lecture list (one grade per page) ---- */
   function renderLectureList() {
     var box = $('#lecList');
     if (!box) return;
+    var grade = document.body.getAttribute('data-grade') || 'three';
     var search = $('#lecSearch');
     var items = [];
     function card(l, i) {
@@ -122,7 +135,7 @@
       box.innerHTML = list.map(function (l) { return card(l, items.indexOf(l)); }).join('');
     }
     loadJSON('lectures.json').then(function (d) {
-      items = d.lectures || [];
+      items = (d.lectures || []).filter(function (l) { return gradeOf(l) === grade; });
       paint();
     }).catch(function () {
       box.innerHTML = '<div class="empty"><h3>مش قادر أحمّل قائمة المحاضرات</h3><p>افتح الصفحة من لينك الموقع، مش من ملف على الجهاز.</p></div>';
@@ -136,17 +149,20 @@
     if (!page) return;
     var id = new URLSearchParams(location.search).get('id');
     loadJSON('lectures.json').then(function (d) {
-      var items = d.lectures || [];
+      var all = d.lectures || [];
       var i = -1;
-      for (var k = 0; k < items.length; k++) { if (String(items[k].id) === String(id)) { i = k; break; } }
-      if (i < 0 && items.length === 1) i = 0;
+      for (var k = 0; k < all.length; k++) { if (String(all[k].id) === String(id)) { i = k; break; } }
+      if (i < 0 && all.length === 1) i = 0;
       if (i < 0) {
         page.innerHTML = '<div class="empty"><div class="ico">' + ICON.inbox + '</div>' +
           '<h3>المحاضرة دي مش موجودة</h3><p>يمكن اتمسحت أو اللينك قديم.</p>' +
-          '<p style="margin-top:14px"><a class="chip solid" href="secondary-three.html">رجوع لكل المحاضرات</a></p></div>';
+          '<p style="margin-top:14px"><a class="chip solid" href="index.html">رجوع للرئيسية</a></p></div>';
         return;
       }
-      var l = items[i], v = videoInfo(l.video);
+      var l = all[i], lg = gradeOf(l);
+      var items = all.filter(function (x) { return gradeOf(x) === lg; });
+      i = items.indexOf(l);
+      var v = videoInfo(l.video);
       var hasPdf = /^[\w./-]+\.pdf$/i.test(String(l.pdf || ''));
       document.title = (l.title || 'محاضرة') + ' | م. عادل حسام';
 
@@ -180,6 +196,21 @@
         pdf = '<div class="empty small"><h3>لسه مفيش ملف PDF</h3><p>هيترفع هنا مع المحاضرة.</p></div>';
       }
 
+      var examsBlock = '';
+      loadJSON('exams.json').then(function (e) {
+        var mine = (e.exams || []).filter(function (x) { return x && String(x.lecture || '') === String(l.id || ''); });
+        if (!mine.length) return;
+        var host = $('#lectureExams');
+        if (!host) return;
+        host.innerHTML = '<section class="block"><div class="bhead"><span class="bico">' + ICON.exam + '</span>' +
+          '<div><h2>امتحان المحاضرة</h2><span class="en">Quiz</span></div></div>' +
+          '<div class="exam-chips">' + mine.map(function (x) {
+            var n = (x.questions || []).length;
+            return '<a class="chip solid" href="exam.html?id=' + encodeURIComponent(x.id) + '">' +
+              ICON.exam + ' <bdi>' + esc(x.title || 'امتحان') + '</bdi> · ' + n + ' أسئلة</a>';
+          }).join('') + '</div></section>';
+      }).catch(function () {});
+
       var prev = i > 0 ? items[i - 1] : null, next = i < items.length - 1 ? items[i + 1] : null;
       var nav = '<div class="lec-nav">' +
         (prev ? '<a class="chip" href="lecture.html?id=' + encodeURIComponent(prev.id) + '">' + ICON.next + ' ' + esc(prev.title || 'السابقة') + '</a>' : '<span></span>') +
@@ -188,7 +219,7 @@
 
       page.innerHTML =
         '<div class="crumbs"><a href="index.html">الرئيسية</a><span>/</span>' +
-        '<a href="secondary-three.html">الصف الثالث الثانوي</a><span>/</span>' +
+        '<a href="' + gradePage(lg) + '">' + GRADE_LABEL[lg] + '</a><span>/</span>' +
         '<span style="opacity:1;color:var(--muted)">' + esc(l.title || 'محاضرة') + '</span></div>' +
         '<div class="lec-head"><span class="num big">' + pad(i + 1) + '<small>LEC</small></span>' +
         '<div><h1>' + esc(l.title || ('Lec.' + (i + 1))) + '</h1>' +
@@ -200,7 +231,7 @@
         '<div><h2>الحصة</h2><span class="en">Session</span></div></div>' + session + '</section>' +
         '<section class="block"><div class="bhead"><span class="bico">' + ICON.pdf + '</span>' +
         '<div><h2>ملف المحاضرة</h2><span class="en">PDF</span></div></div>' + pdf + '</section>' +
-        '</div>' + nav;
+        '</div><div id="lectureExams"></div>' + nav;
 
       var vc = $('#videoCard');
       if (vc) {

@@ -3,10 +3,12 @@
   var KEY = 'ah-admin-cfg-v1';
   var API = 'https://api.github.com';
   var CFG = null;
-  var state = { lectures: [], site: null, editing: null };
+  var state = { lectures: [], site: null, editing: null, exams: [], editingExam: null, qs: [] };
 
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+  var GRADE_LABEL = { three: 'الثالث الثانوي', two: 'الثاني الثانوي' };
+  function gradeOf(x) { return x && x.grade === 'two' ? 'two' : 'three'; }
   var esc = function (s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
@@ -160,10 +162,13 @@
 
   /* ---------- data ---------- */
   function loadAll() {
-    return Promise.all([getFile('lectures.json'), getFile('site.json')]).then(function (r) {
+    return Promise.all([getFile('lectures.json'), getFile('site.json'), getFile('exams.json')]).then(function (r) {
       state.lectures = r[0] ? (JSON.parse(r[0].text).lectures || []) : [];
       state.site = r[1] ? JSON.parse(r[1].text) : {};
-      renderLectures(); fillSettings();
+      state.exams = r[2] ? (JSON.parse(r[2].text).exams || []) : [];
+      renderLectures(); fillSettings(); fillLectureSelect(); renderExams();
+      if (!state.qs.length) state.qs = [blankQ()];
+      renderQs();
     }).catch(function (e) { toast(e.message || 'مش قادر أقرأ ملفات الموقع.', 'err'); });
   }
 
@@ -178,7 +183,7 @@
       var hasPdf = !!l.pdf, hasVid = !!l.video;
       return '<div class="item"><div class="n">' + (i + 1 < 10 ? '0' : '') + (i + 1) + '</div>' +
         '<div class="t"><b>' + esc(l.title || 'بدون عنوان') + '</b><span>' +
-        (l.date ? esc(arDate(l.date)) : 'بدون تاريخ') +
+        GRADE_LABEL[gradeOf(l)] + ' · ' + (l.date ? esc(arDate(l.date)) : 'بدون تاريخ') +
         (hasVid ? ' · حصة ✓' : ' · مفيش لينك حصة') +
         (hasPdf ? ' · PDF ✓' : ' · مفيش PDF') + '</span></div>' +
         '<div class="ops">' +
@@ -197,6 +202,7 @@
     state.editing = null;
     $('#lecForm').reset();
     $('#pDate').value = todayISO();
+    $('#pGrade').value = 'three';
     $('#formTitle').textContent = 'إضافة محاضرة جديدة';
     $('#pCancel').classList.add('hidden');
     $('#pSave').textContent = 'حفظ المحاضرة';
@@ -208,6 +214,7 @@
     $('#pDesc').value = l.desc || '';
     $('#pVideo').value = l.video || '';
     $('#pDate').value = l.date || todayISO();
+    $('#pGrade').value = gradeOf(l);
     $('#pFile').value = '';
     $('#formTitle').textContent = 'تعديل: ' + (l.title || 'محاضرة');
     $('#pCancel').classList.remove('hidden');
@@ -240,6 +247,7 @@
       item.desc = $('#pDesc').value.trim();
       item.video = video;
       item.date = $('#pDate').value || todayISO();
+      item.grade = $('#pGrade').value === 'two' ? 'two' : 'three';
 
       btn.disabled = true; btn.innerHTML = '<span class="spin"></span> بنحفظ…';
       var chain = Promise.resolve();
@@ -331,9 +339,258 @@
     });
   }
 
+  /* ---------- exams ---------- */
+  function toAsciiDigits(s) {
+    return String(s == null ? '' : s)
+      .replace(/[\u0660-\u0669]/g, function (d) { return String(d.charCodeAt(0) - 0x0660); })
+      .replace(/[\u06F0-\u06F9]/g, function (d) { return String(d.charCodeAt(0) - 0x06F0); });
+  }
+  function blankQ() { return { q: '', options: ['', '', '', ''], answer: 0, why: '' }; }
+  function normQ(q) {
+    var o = (q && q.options ? q.options : []).slice(0, 4);
+    while (o.length < 4) o.push('');
+    return { q: (q && q.q) || '', options: o, answer: (q && typeof q.answer === 'number') ? q.answer : 0, why: (q && q.why) || '' };
+  }
+
+  function fillLectureSelect() {
+    var sel = $('#eLecture'); if (!sel) return;
+    var cur = sel.value;
+    sel.innerHTML = '<option value="">بدون</option>' + state.lectures.map(function (l, i) {
+      return '<option value="' + esc(l.id || '') + '">' + GRADE_LABEL[gradeOf(l)] + ' · ' + esc(l.title || ('Lec.' + (i + 1))) + '</option>';
+    }).join('');
+    if (cur) sel.value = cur;
+  }
+
+  function renderExams() {
+    var box = $('#exList'); if (!box) return;
+    if (!state.exams.length) {
+      box.innerHTML = '<p class="hint" style="margin:0">مفيش امتحانات لسه. اعمل أول امتحان من الفورم اللي فوق.</p>';
+      return;
+    }
+    box.innerHTML = state.exams.map(function (x, i) {
+      var n = (x.questions || []).length;
+      return '<div class="item"><div class="n">' + (i + 1 < 10 ? '0' : '') + (i + 1) + '</div>' +
+        '<div class="t"><b>' + esc(x.title || 'بدون عنوان') + '</b><span>' +
+        GRADE_LABEL[gradeOf(x)] + ' · ' + n + (n === 1 ? ' سؤال' : ' أسئلة') + (x.lecture ? ' · مرتبط بمحاضرة' : '') + '</span></div>' +
+        '<div class="ops">' +
+        '<a class="btn btn-ghost btn-sm" href="exam.html?id=' + encodeURIComponent(x.id || '') + '" target="_blank" rel="noopener">معاينة</a>' +
+        '<button class="btn btn-ghost btn-sm" data-exedit="' + i + '">تعديل</button>' +
+        '<button class="btn btn-danger btn-sm" data-exdel="' + i + '">حذف</button></div></div>';
+    }).join('');
+    $$('[data-exedit]', box).forEach(function (b) {
+      b.addEventListener('click', function () { editExam(+b.getAttribute('data-exedit')); });
+    });
+    $$('[data-exdel]', box).forEach(function (b) {
+      b.addEventListener('click', function () { delExam(+b.getAttribute('data-exdel')); });
+    });
+  }
+
+  function renderQs() {
+    var box = $('#qList'); if (!box) return;
+    if (!state.qs.length) {
+      box.innerHTML = '<p class="hint" style="margin:0">لسه مفيش أسئلة. اضغط «+ أضيف سؤال».</p>';
+      return;
+    }
+    box.innerHTML = state.qs.map(function (q, i) {
+      return '<div class="qrow" data-i="' + i + '">' +
+        '<div class="qrow-head"><span class="qn">' + (i + 1) + '</span>' +
+        '<button class="btn btn-danger btn-sm" type="button" data-qdel="' + i + '">حذف السؤال</button></div>' +
+        '<label>السؤال</label>' +
+        '<textarea data-q rows="2" placeholder="اكتب السؤال هنا">' + esc(q.q || '') + '</textarea>' +
+        '<div class="opts-edit">' + q.options.map(function (o, j) {
+          return '<label class="opt-edit' + (q.answer === j ? ' on' : '') + '">' +
+            '<input type="radio" name="ans' + i + '" value="' + j + '" data-qans="' + i + '"' + (q.answer === j ? ' checked' : '') + '>' +
+            '<input type="text" data-qopt="' + i + '-' + j + '" value="' + esc(o || '') + '" placeholder="اختيار ' + (j + 1) + '">' +
+            '</label>';
+        }).join('') + '</div>' +
+        '<label>توضيح الإجابة (اختياري)</label>' +
+        '<input type="text" data-qwhy="' + i + '" value="' + esc(q.why || '') + '" placeholder="ليه الإجابة دي صح؟">' +
+        '</div>';
+    }).join('');
+  }
+
+  function wireQList() {
+    var box = $('#qList');
+    if (!box || box.__wired) return;
+    box.__wired = true;
+    box.addEventListener('input', function (ev) {
+      var t = ev.target;
+      if (t.hasAttribute('data-q')) { state.qs[+t.getAttribute('data-q')].q = t.value; return; }
+      if (t.hasAttribute('data-qwhy')) { state.qs[+t.getAttribute('data-qwhy')].why = t.value; return; }
+      if (t.hasAttribute('data-qopt')) {
+        var p = t.getAttribute('data-qopt').split('-');
+        state.qs[+p[0]].options[+p[1]] = t.value;
+      }
+    });
+    box.addEventListener('change', function (ev) {
+      var t = ev.target;
+      if (!t.hasAttribute('data-qans')) return;
+      var i = +t.getAttribute('data-qans');
+      state.qs[i].answer = +t.value;
+      var row = t.closest('.qrow');
+      if (row) $$('.opt-edit', row).forEach(function (lab) {
+        var r = $('input[type=radio]', lab);
+        lab.classList.toggle('on', r && +r.value === state.qs[i].answer);
+      });
+    });
+    box.addEventListener('click', function (ev) {
+      var b = ev.target.closest ? ev.target.closest('[data-qdel]') : null;
+      if (!b) return;
+      state.qs.splice(+b.getAttribute('data-qdel'), 1);
+      renderQs();
+    });
+  }
+
+  function resetExamForm() {
+    state.editingExam = null;
+    state.qs = [blankQ()];
+    var f = $('#exForm'); if (f) f.reset();
+    $('#eGrade').value = 'three';
+    $('#exFormTitle').textContent = 'إضافة امتحان جديد';
+    $('#eSave').textContent = 'حفظ الامتحان';
+    $('#eCancel').classList.add('hidden');
+    renderQs();
+  }
+
+  function editExam(i) {
+    var x = state.exams[i];
+    state.editingExam = i;
+    $('#eTitle').value = x.title || '';
+    $('#eDesc').value = x.desc || '';
+    fillLectureSelect();
+    $('#eLecture').value = x.lecture || '';
+    $('#eGrade').value = gradeOf(x);
+    state.qs = (x.questions && x.questions.length ? x.questions : [blankQ()]).map(normQ);
+    $('#exFormTitle').textContent = 'تعديل: ' + (x.title || 'امتحان');
+    $('#eSave').textContent = 'حفظ التعديل';
+    $('#eCancel').classList.remove('hidden');
+    renderQs();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function delExam(i) {
+    var x = state.exams[i];
+    if (!confirm('متأكد إنك عايز تحذف «' + (x.title || 'الامتحان') + '»؟')) return;
+    var arr = state.exams.slice();
+    arr.splice(i, 1);
+    toast('بنحذف…');
+    saveJSON('exams.json', { exams: arr }, 'حذف امتحان: ' + (x.title || '')).then(function () {
+      state.exams = arr; renderExams(); resetExamForm();
+      toast('اتحذف. الموقع هيتحدّث خلال دقيقة.');
+    }).catch(function (e) { toast(e.message, 'err'); });
+  }
+
+  function parsePaste(text) {
+    var out = [];
+    String(text || '').split(/\r?\n/).forEach(function (line) {
+      line = line.trim();
+      if (!line) return;
+      var parts = line.split('|').map(function (s) { return s.trim(); });
+      if (parts.length < 3) return;
+      var q = parts[0], rest = parts.slice(1), ans = -1;
+      var last = rest[rest.length - 1];
+      var lastNum = toAsciiDigits(last);
+      if (rest.length > 2 && /^[1-9]$/.test(lastNum)) { ans = parseInt(lastNum, 10) - 1; rest = rest.slice(0, -1); }
+      else {
+        for (var k = 0; k < rest.length; k++) {
+          if (rest[k].charAt(0) === '*') { ans = k; rest[k] = rest[k].slice(1).trim(); break; }
+        }
+      }
+      rest = rest.filter(function (o) { return o !== ''; }).slice(0, 4);
+      if (rest.length < 2) return;
+      if (ans < 0 || ans >= rest.length) ans = 0;
+      out.push({ q: q, options: rest.concat(['', '', '', '']).slice(0, 4), answer: ans, why: '' });
+    });
+    return out;
+  }
+
+  function syncExamGrade() {
+    var sel = $('#eLecture'), g = $('#eGrade');
+    if (!sel || !g) return;
+    sel.addEventListener('change', function () {
+      var id = sel.value, found = null;
+      for (var i = 0; i < state.lectures.length; i++) {
+        if (String(state.lectures[i].id) === String(id)) { found = state.lectures[i]; break; }
+      }
+      if (found) g.value = gradeOf(found);
+    });
+  }
+  function wireExamForm() {
+    if (!$('#exForm')) return;
+    wireQList();
+    $('#qAdd').addEventListener('click', function () {
+      state.qs.push(blankQ());
+      renderQs();
+      var rows = $$('.qrow');
+      if (rows.length) rows[rows.length - 1].scrollIntoView({ behavior: 'smooth', block: 'center' });
+      var last = $$('[data-q]');
+      if (last.length) last[last.length - 1].focus();
+    });
+    $('#eCancel').addEventListener('click', resetExamForm);
+    $('#ePasteGo').addEventListener('click', function () {
+      var qs = parsePaste($('#ePaste').value);
+      if (!qs.length) { toast('مفيش أسئلة مفهومة في النص. اتأكد من الفواصل | بين الأجزاء.', 'err'); return; }
+      var keep = state.qs.filter(function (q) { return String(q.q || '').trim(); });
+      state.qs = keep.concat(qs);
+      $('#ePaste').value = '';
+      renderQs();
+      toast('اتحوّل ' + qs.length + ' سؤال. راجعهم وبعدين احفظ.');
+    });
+    $('#exForm').addEventListener('submit', function (e) {
+      e.preventDefault();
+      var title = $('#eTitle').value.trim();
+      if (!title) { toast('اكتب عنوان الامتحان.', 'err'); return; }
+      var cleaned = [], qs = state.qs;
+      for (var i = 0; i < qs.length; i++) {
+        var q = qs[i], text = String(q.q || '').trim();
+        if (!text) continue;
+        var pairs = [];
+        for (var j = 0; j < q.options.length; j++) {
+          var v = String(q.options[j] || '').trim();
+          if (v) pairs.push({ v: v, j: j });
+        }
+        if (pairs.length < 2) { toast('السؤال رقم ' + (i + 1) + ' محتاج اختيارين على الأقل.', 'err'); return; }
+        if (!String(q.options[q.answer] || '').trim()) { toast('اختار الإجابة الصح للسؤال رقم ' + (i + 1) + '.', 'err'); return; }
+        var ans = 0;
+        for (var k = 0; k < pairs.length; k++) { if (pairs[k].j === q.answer) { ans = k; break; } }
+        cleaned.push({ q: text, options: pairs.map(function (p) { return p.v; }), answer: ans, why: String(q.why || '').trim() });
+      }
+      if (!cleaned.length) { toast('ضيف سؤال واحد على الأقل.', 'err'); return; }
+
+      var idx = state.editingExam, arr = state.exams.slice();
+      var item = idx != null ? Object.assign({}, arr[idx]) : { id: 'exam-' + Date.now() };
+      item.title = title;
+      item.desc = $('#eDesc').value.trim();
+      item.lecture = $('#eLecture').value || '';
+      item.grade = $('#eGrade').value === 'two' ? 'two' : 'three';
+      item.questions = cleaned;
+      if (idx != null) arr[idx] = item; else arr.push(item);
+
+      var btn = $('#eSave');
+      btn.disabled = true; btn.innerHTML = '<span class="spin"></span> بنحفظ…';
+      $('#eProg').classList.remove('hidden');
+      $('#eProg i').style.width = '55%';
+      saveJSON('exams.json', { exams: arr }, (idx != null ? 'تعديل امتحان: ' : 'إضافة امتحان: ') + title)
+        .then(function () {
+          $('#eProg i').style.width = '100%';
+          setTimeout(function () { $('#eProg').classList.add('hidden'); $('#eProg i').style.width = '0'; }, 700);
+          state.exams = arr; renderExams(); resetExamForm();
+          toast('تم الحفظ ✓ الموقع هيتحدّث خلال دقيقة.');
+        })
+        .catch(function (err) {
+          $('#eProg').classList.add('hidden'); $('#eProg i').style.width = '0';
+          toast(err.message || 'الحفظ فشل.', 'err');
+        })
+        .then(function () {
+          btn.disabled = false;
+          btn.textContent = state.editingExam != null ? 'حفظ التعديل' : 'حفظ الامتحان';
+        });
+    });
+  }
+
   function init() {
     loadCfg();
-    wireGate(); wireTabs(); wireForm(); wireSettings();
+    wireGate(); wireTabs(); wireForm(); wireSettings(); wireExamForm(); syncExamGrade();
     $('#pDate').value = todayISO();
     if (CFG) { showApp(); loadAll(); } else { showGate(); }
   }
