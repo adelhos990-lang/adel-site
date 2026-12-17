@@ -1,8 +1,8 @@
 /* Adel Hossam site — service worker (offline shell, fresh data) */
-var CACHE = 'ah-site-v8';
+var CACHE = 'ah-site-v10';
 var SHELL = [
   './', './index.html', './secondary-three.html', './secondary-two.html', './lecture.html',
-  './exam.html', './style.css', './site.js', './exams.js',
+  './exam.html', './style.css', './theme-dark.css', './theme.js', './site.js', './exams.js',
   './adel-hossam.jpg', './favicon.svg',
   './icon-192.png', './icon-512.png',
   './manifest.webmanifest'

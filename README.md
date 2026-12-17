@@ -22,7 +22,10 @@ exam.html               one exam, reads ?id=exam-1 (questions + score)
 admin.html              control panel (lectures, exams, site data)
 manifest.webmanifest    makes the site installable as an app
 sw.js                   service worker (offline + fast repeat loads)
-style.css  admin.css    styles
+style.css               light theme (the bright turquoise/coral look)
+theme-dark.css          dark theme (the original navy + gold look)
+theme.js                the light/dark switch in the header
+admin.css               admin page only (not affected by the switch)
 site.js    exams.js    admin.js     scripts
 site.json               name, titles, tagline, phone, whatsapp, photo
 lectures.json           the lecture list
@@ -192,7 +195,39 @@ python3 -m http.server 8000
 # open http://localhost:8000
 ```
 
-## Design
+## Design — two themes
 
-Dark navy (#060A12) + gold (#F2C879), Arabic RTL with English section labels,
-mobile first. Fonts: Tajawal (headings) + IBM Plex Sans Arabic (body).
+The site ships two complete stylesheets and a switch in the header.
+
+- `style.css` — the light theme: cream background (#FFF8ED), turquoise
+  (#0F9D8A) and coral (#FF7A55) accents, white rounded cards. This is what a
+  first-time visitor sees.
+- `theme-dark.css` — the dark theme: navy (#060A12) + gold (#F2C879). It is the
+  site's original look, kept byte-for-byte.
+
+Every public page loads both, with `theme-dark.css` disabled:
+
+```html
+<link id="cssLight" rel="stylesheet" href="style.css">
+<link id="cssDark" rel="stylesheet" href="theme-dark.css" disabled>
+```
+
+`theme.js` does the rest:
+
+- the header button (moon in light, sun in dark, `.themebtn`) flips the two
+  stylesheets and sets `data-theme` on `<html>`;
+- the choice is stored in `localStorage["ah-theme"]` (`"light"` or `"dark"`), so
+  it survives reloads and revisits on that device;
+- it also swaps `<meta name="theme-color">` (#FFF8ED / #060A12) so the phone's
+  browser bar matches.
+
+A four-line inline script in each page's `<head>` applies the stored theme
+before paint, so a visitor who picked dark never sees a white flash.
+
+Default is light. Nothing is stored server-side; each device remembers its own
+choice. `admin.html` is not public (`noindex`) and keeps `admin.css` only, so
+the switch does not appear there.
+
+Arabic RTL with English section labels, mobile first. Fonts: Baloo Bhaijaan 2 +
+Tajawal (headings) + IBM Plex Sans Arabic (body) + Space Grotesk (English
+labels).

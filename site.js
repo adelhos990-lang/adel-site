@@ -54,6 +54,22 @@
     return { kind: 'link', url: u, label: 'رابط الحصة' };
   }
 
+  /* A lecture can hold several video parts. Older lectures have a single `video`. */
+  function partsOf(l) {
+    var out = [], vs = l && l.videos;
+    if (Object.prototype.toString.call(vs) === '[object Array]') {
+      vs.forEach(function (p) {
+        var url = safeUrl(typeof p === 'string' ? p : (p && p.url));
+        if (url) out.push({ title: String((p && p.title) || '').trim(), url: url });
+      });
+    }
+    if (!out.length) {
+      var one = safeUrl(l && l.video);
+      if (one) out.push({ title: '', url: one });
+    }
+    return out;
+  }
+
   /* ---- site settings ---- */
   function applySite() {
     loadJSON('site.json').then(function (s) {
@@ -108,13 +124,13 @@
     var search = $('#lecSearch');
     var items = [];
     function card(l, i) {
-      var v = videoInfo(l.video), hasPdf = /^[\w./-]+\.pdf$/i.test(String(l.pdf || ''));
+      var parts = partsOf(l), hasPdf = /^[\w./-]+\.pdf$/i.test(String(l.pdf || ''));
       return '<a class="lec-card" href="lecture.html?id=' + encodeURIComponent(l.id || 'lec-' + (i + 1)) + '">' +
         '<span class="num">' + pad(i + 1) + '<small>LEC</small></span>' +
         '<span class="body"><h3>' + esc(l.title || ('Lec.' + (i + 1))) + '</h3>' +
         (l.desc ? '<p>' + esc(l.desc) + '</p>' : '') +
         '<span class="meta">' + (l.date ? '<span>' + esc(fmtDate(l.date)) + '</span>' : '') +
-        (v ? '<span class="tag">' + ICON.play + ' حصة</span>' : '') +
+        (parts.length ? '<span class="tag">' + ICON.play + ' ' + (parts.length > 1 ? (parts.length === 2 ? 'جزءان' : parts.length + ' أجزاء') : 'حصة') + '</span>' : '') +
         (hasPdf ? '<span class="tag">' + ICON.pdf + ' PDF</span>' : '') + '</span></span>' +
         '<span class="chev">' + ICON.chev + '</span></a>';
     }
@@ -162,22 +178,32 @@
       var l = all[i], lg = gradeOf(l);
       var items = all.filter(function (x) { return gradeOf(x) === lg; });
       i = items.indexOf(l);
-      var v = videoInfo(l.video);
+      var parts = partsOf(l);
       var hasPdf = /^[\w./-]+\.pdf$/i.test(String(l.pdf || ''));
       document.title = (l.title || 'محاضرة') + ' | م. عادل حسام';
 
       var session = '';
-      if (v && v.kind === 'youtube') {
-        session = '<button class="video-card" id="videoCard" type="button" data-embed="https://www.youtube-nocookie.com/embed/' + esc(v.id) + '?autoplay=1&rel=0" data-url="' + esc(v.url) + '">' +
-          '<span class="poster" style="background-image:url(https://i.ytimg.com/vi/' + esc(v.id) + '/hqdefault.jpg)"></span>' +
-          '<span class="playbig">' + ICON.play + '</span>' +
-          '<span class="vlabel">' + esc(v.label) + ' · اضغط للتشغيل</span></button>';
-      } else if (v && v.kind === 'drive') {
-        session = '<a class="video-card linkcard" href="' + esc(v.url) + '" target="_blank" rel="noopener">' +
-          '<span class="playbig">' + ICON.play + '</span><span class="vlabel">افتح الحصة على Google Drive</span></a>';
-      } else if (v) {
-        session = '<a class="video-card linkcard" href="' + esc(v.url) + '" target="_blank" rel="noopener">' +
-          '<span class="playbig">' + ICON.play + '</span><span class="vlabel">افتح الحصة</span></a>';
+      if (parts.length) {
+        session = parts.map(function (pt, pi) {
+          var pv = videoInfo(pt.url), inner = '';
+          if (pv.kind === 'youtube') {
+            inner = '<button class="video-card" type="button" data-embed="https://www.youtube-nocookie.com/embed/' + esc(pv.id) + '?autoplay=1&rel=0">' +
+              '<span class="poster" style="background-image:url(https://i.ytimg.com/vi/' + esc(pv.id) + '/hqdefault.jpg)"></span>' +
+              '<span class="playbig">' + ICON.play + '</span>' +
+              '<span class="vlabel">' + esc(pv.label) + ' · اضغط للتشغيل</span></button>';
+          } else if (pv.kind === 'drive') {
+            inner = '<a class="video-card linkcard" href="' + esc(pv.url) + '" target="_blank" rel="noopener">' +
+              '<span class="playbig">' + ICON.play + '</span><span class="vlabel">افتح الجزء ده على Google Drive</span></a>';
+          } else {
+            inner = '<a class="video-card linkcard" href="' + esc(pv.url) + '" target="_blank" rel="noopener">' +
+              '<span class="playbig">' + ICON.play + '</span><span class="vlabel">افتح الجزء ده</span></a>';
+          }
+          var head = '';
+          if (parts.length > 1 || pt.title) {
+            head = '<div class="part-t"><span class="pn">' + pad(pi + 1) + '</span><span>' + esc(pt.title || ('الجزء ' + (pi + 1))) + '</span></div>';
+          }
+          return '<div class="part">' + head + inner + '</div>';
+        }).join('');
       } else {
         session = '<div class="empty small"><h3>لسه مفيش لينك للحصة</h3><p>هيتحط هنا أول ما ينزل.</p></div>';
       }
@@ -233,8 +259,7 @@
         '<div><h2>ملف المحاضرة</h2><span class="en">PDF</span></div></div>' + pdf + '</section>' +
         '</div><div id="lectureExams"></div>' + nav;
 
-      var vc = $('#videoCard');
-      if (vc) {
+      $$('.video-card[data-embed]').forEach(function (vc) {
         vc.addEventListener('click', function () {
           var frame = document.createElement('iframe');
           frame.src = vc.getAttribute('data-embed');
@@ -246,7 +271,7 @@
           wrap.appendChild(frame);
           vc.parentNode.replaceChild(wrap, vc);
         });
-      }
+      });
       var openBtn = $('#pdfOpen');
       if (openBtn) {
         openBtn.addEventListener('click', function () {
