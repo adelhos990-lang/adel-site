@@ -349,22 +349,39 @@ body.has-bar{padding-bottom:86px}
 .tag svg{width:12px;height:12px;flex:0 0 auto}
 .qt,.opt .ot,.qnote,.qnote em{unicode-bidi:plaintext;text-align:start}
 
-/* ---------- theme toggle (dark) ---------- */
-.themebtn{width:34px;height:34px;flex:0 0 auto;border-radius:50%;border:1px solid var(--line-2);background:rgba(255,255,255,.05);
-  color:var(--gold);display:grid;place-items:center;cursor:pointer;padding:0;transition:.18s;margin-inline-start:4px}
-.themebtn:hover{background:rgba(242,200,121,.12);border-color:rgba(242,200,121,.45)}
-.themebtn svg{width:16px;height:16px}
-.themebtn .sun{display:block}
-.themebtn .moon{display:none}
-@media(max-width:420px){.themebtn{width:32px;height:32px}}
+/* ---------- theme toggle (dark): sun + moon pill, active mode on a coloured circle ---------- */
+.themebtn{width:auto;height:36px;flex:0 0 auto;border-radius:18px;border:1px solid var(--line-2);background:rgba(255,255,255,.05);
+  display:inline-flex;align-items:center;gap:3px;padding:3px;cursor:pointer;transition:.18s;margin-inline-start:4px;
+  box-shadow:0 14px 30px -18px rgba(0,0,0,.9)}
+.themebtn .seg{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;color:var(--muted);transition:.18s}
+.themebtn .seg svg{width:15px;height:15px;display:block}
+.themebtn .moon-seg{background:var(--gold);color:#0B1220;box-shadow:0 6px 14px -6px rgba(242,200,121,.9)}
+.themebtn:hover{background:rgba(242,200,121,.10);border-color:rgba(242,200,121,.45)}
+.themebtn:hover .sun-seg{color:var(--gold)}
 
 /* header fit on small screens */
 .brand .txt b,.brand .txt span{white-space:nowrap}
 @media(max-width:430px){
-  .topbar .wrap{gap:6px;height:64px}
-  .topnav a{padding:8px 7px;font-size:12.5px}
-  .topnav a.cta{padding:9px 12px}
-  .themebtn{width:30px;height:30px;margin-inline-start:2px}
-  .themebtn svg{width:15px;height:15px}
+  .topbar .wrap{gap:6px;height:64px;padding:7px 8px 7px 10px}
+  .brand{gap:9px}
+  .topnav{gap:0}
+  .topnav a{padding:8px 3px;font-size:11.5px}
+  .topnav a.cta{padding:9px 9px;font-size:11.5px}
+  .themebtn{height:34px;padding:3px;margin-inline-start:2px}
+  .themebtn .seg{width:26px;height:26px}
+  .themebtn .seg svg{width:14px;height:14px}
+  .social{width:28px;height:28px}
   .brand .txt span{display:none}
+  .brand .txt b{font-size:12px}
+  .brand .mark{width:34px;height:34px;border-radius:11px;font-size:11px}
 }
+
+
+/* header: keep the pill from overflowing on narrow phones */
+@media(max-width:374px){.brand .txt{display:none}}
+
+/* facebook button in the header */
+.social{width:34px;height:34px;flex:0 0 auto;border-radius:50%;border:1px solid var(--line-2);display:grid;place-items:center;
+  color:var(--muted);background:rgba(255,255,255,.05);transition:.2s}
+.social:hover{color:#F2C879;border-color:rgba(242,200,121,.45);background:rgba(242,200,121,.12)}
+.social svg{width:16px;height:16px}
