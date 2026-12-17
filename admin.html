@@ -61,7 +61,7 @@
     <div data-panel="lec">
       <div class="card">
         <h2 id="formTitle">إضافة محاضرة جديدة</h2>
-        <p class="hint">عنوان + لينك الحصة + ملف الـ PDF. المحاضرة بتنزل في القائمة بصفحتها على طول.</p>
+        <p class="hint">عنوان + أجزاء الحصة (فيديو) + ملف الـ PDF. المحاضرة بتنزل في القائمة بصفحتها على طول.</p>
         <form id="lecForm">
           <label for="pGrade">الصف</label>
           <select id="pGrade">
@@ -78,9 +78,10 @@
               <input id="pDate" type="date">
             </div>
           </div>
-          <label for="pVideo">لينك الحصة (يوتيوب أو درايف)</label>
-          <input id="pVideo" type="url" placeholder="https://www.youtube.com/watch?v=...">
-          <p class="note">يوتيوب هيتشغّل جوه الصفحة نفسها. درايف هيفتح في تاب جديد. سيبها فاضية لو الحصة لسه.</p>
+          <label>أجزاء الحصة (فيديو)</label>
+          <p class="note">الحصة تقدر تبقى أكتر من جزء: «الجزء الأول: النطق» و«الجزء الثاني: الحل». كل جزء بعنوانه ولينكه، والطالب يلاقيهم ورا بعض في صفحة المحاضرة. لو الحصة جزء واحد بس، سيب العنوان فاضي. يوتيوب بيتشغّل جوه الصفحة، ودرايف بيفتح في تاب جديد. سيبها فاضية لو الحصة لسه.</p>
+          <div id="pParts"></div>
+          <button class="btn btn-ghost btn-sm" id="pAddPart" type="button" style="margin-top:10px">+ أضيف جزء</button>
           <label for="pDesc">وصف قصير (اختياري)</label>
           <textarea id="pDesc" placeholder="مثال: الشرح كامل + ملخص آخر الملف."></textarea>
           <label for="pFile">ملف الـ PDF (أقصى حجم 25 ميجا)</label>

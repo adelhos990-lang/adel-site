@@ -2,7 +2,7 @@
 
 Static site. Two grades (الثالث الثانوي and الثاني الثانوي), each with its own
 lecture list and its own exams. One lecture = one page holding the session
-video + the PDF. One exam = one page of multiple-choice questions with an
+video (one part or several titled parts) + the PDF. One exam = one page of multiple-choice questions with an
 instant score. Exams are reached from inside the grade, not from a separate
 section: the grade page holds the lectures and then that grade's exams.
 No build step, no framework, no server. Host it free on GitHub Pages.
@@ -61,7 +61,10 @@ Open `https://USERNAME.github.io/adel-site/admin.html`, fill:
 - الصف — الثالث الثانوي or الثاني الثانوي
 - عنوان المحاضرة — e.g. `Lec.1 — Unit 1: Present Perfect`
 - التاريخ
-- لينك الحصة — a YouTube link (plays inside the page) or a Drive link (opens in a new tab)
+- أجزاء الحصة — one or more parts. Each part has an optional title (e.g.
+  `الجزء الأول: النطق`) and a link (YouTube plays inside the page, Drive opens
+  in a new tab). One part with no title behaves exactly like the old single
+  video link.
 - وصف قصير — optional
 - ملف الـ PDF — upload, max 25 MB
 
@@ -116,6 +119,10 @@ marks.
       "title": "Lec.1 — Unit 1: Present Perfect",
       "date": "2026-12-17",
       "video": "https://www.youtube.com/watch?v=...",
+      "videos": [
+        { "title": "الجزء الأول: النطق", "url": "https://www.youtube.com/watch?v=..." },
+        { "title": "الجزء الثاني: الحل", "url": "https://drive.google.com/file/d/.../view" }
+      ],
       "pdf": "lec-01-unit-1-present-perfect.pdf",
       "desc": "الشرح كامل + ملخص في آخر الملف."
     }
@@ -124,9 +131,19 @@ marks.
 ```
 
 `grade` is `"three"` or `"two"` (missing = `"three"`). Order in the file = order
-on the page. `video` accepts YouTube, Drive, Vimeo,
-or any link (anything unknown renders as an "open the session" card).
-`pdf` is a bare filename in the repo root.
+on the page. `pdf` is a bare filename in the repo root.
+
+Video comes in two shapes and both work:
+
+- `videos`: a list of parts, each `{ "title", "url" }`. The lecture page shows
+  every part in order under its title, so one session can be «نطق» then «حل».
+- `video`: a single link, for older lectures. Used only when `videos` is empty,
+  so an existing lecture keeps rendering exactly as before.
+
+Each url accepts YouTube, Drive, Vimeo, or any link (anything unknown renders as
+an "open this part" card). The admin page writes `videos` when a part has a
+title or when there is more than one part, and keeps the plain `video` field for
+a single untitled part.
 
 `exams.json`
 

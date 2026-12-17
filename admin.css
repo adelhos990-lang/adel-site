@@ -103,3 +103,11 @@ code{font-family:ui-monospace,monospace;font-size:12px;background:rgba(255,255,2
 .paste{margin-top:14px;border:1px dashed var(--line-2);border-radius:12px;padding:10px 14px}
 .paste summary{cursor:pointer;font-size:13px;color:#F3E3C2;font-weight:600}
 .paste[open] summary{margin-bottom:8px}
+
+/* lecture video parts */
+.part-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px;
+  border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.02);margin-bottom:8px}
+.part-row .pn{font-family:var(--font-en,monospace);font-size:11px;letter-spacing:.1em;color:var(--gold,#F2C879);
+  min-width:22px;text-align:center}
+.part-row input{flex:1 1 200px;margin:0!important}
+.part-row .btn{flex:0 0 auto}

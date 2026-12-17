@@ -173,6 +173,56 @@
   }
 
   /* ---------- lectures ---------- */
+  function partsOfLec(l) {
+    var out = [];
+    if (l && Object.prototype.toString.call(l.videos) === '[object Array]') {
+      l.videos.forEach(function (p) {
+        var u = String((p && p.url) || '').trim();
+        if (u) out.push({ title: String((p && p.title) || '').trim(), url: u });
+      });
+    }
+    if (!out.length && l && l.video) out.push({ title: '', url: String(l.video) });
+    return out;
+  }
+  function renumberParts() {
+    $$('.part-row', $('#pParts')).forEach(function (row, i) {
+      var pn = $('.pn', row);
+      if (pn) pn.textContent = (i + 1 < 10 ? '0' : '') + (i + 1);
+    });
+  }
+  function addPartRow(p) {
+    p = p || {};
+    var row = document.createElement('div');
+    row.className = 'part-row';
+    row.innerHTML = '<span class="pn"></span>' +
+      '<input class="pPartTitle" type="text" placeholder="عنوان الجزء (مثال: الجزء الأول: النطق)">' +
+      '<input class="pPartUrl" type="url" placeholder="https://www.youtube.com/watch?v=...">' +
+      '<button class="btn btn-danger btn-sm pPartDel" type="button">حذف</button>';
+    $('.pPartTitle', row).value = p.title || '';
+    $('.pPartUrl', row).value = p.url || '';
+    $('.pPartDel', row).addEventListener('click', function () {
+      row.parentNode.removeChild(row);
+      if (!$('.part-row', $('#pParts'))) addPartRow({});
+      renumberParts();
+    });
+    $('#pParts').appendChild(row);
+    renumberParts();
+  }
+  function renderParts(list) {
+    var box = $('#pParts');
+    if (!box) return;
+    box.innerHTML = '';
+    (list && list.length ? list : [{ title: '', url: '' }]).forEach(function (p) { addPartRow(p); });
+  }
+  function readParts() {
+    var out = [];
+    $$('.part-row', $('#pParts')).forEach(function (row) {
+      var u = $('.pPartUrl', row).value.trim();
+      if (!u) return;
+      out.push({ title: $('.pPartTitle', row).value.trim(), url: u });
+    });
+    return out;
+  }
   function renderLectures() {
     var box = $('#lecList');
     if (!state.lectures.length) {
@@ -180,11 +230,11 @@
       return;
     }
     box.innerHTML = state.lectures.map(function (l, i) {
-      var hasPdf = !!l.pdf, hasVid = !!l.video;
+      var hasPdf = !!l.pdf, nparts = partsOfLec(l).length;
       return '<div class="item"><div class="n">' + (i + 1 < 10 ? '0' : '') + (i + 1) + '</div>' +
         '<div class="t"><b>' + esc(l.title || 'بدون عنوان') + '</b><span>' +
         GRADE_LABEL[gradeOf(l)] + ' · ' + (l.date ? esc(arDate(l.date)) : 'بدون تاريخ') +
-        (hasVid ? ' · حصة ✓' : ' · مفيش لينك حصة') +
+        (nparts ? (nparts > 1 ? ' · ' + nparts + ' أجزاء ✓' : ' · حصة ✓') : ' · مفيش لينك حصة') +
         (hasPdf ? ' · PDF ✓' : ' · مفيش PDF') + '</span></div>' +
         '<div class="ops">' +
         '<a class="btn btn-ghost btn-sm" href="lecture.html?id=' + encodeURIComponent(l.id || '') + '" target="_blank" rel="noopener">معاينة</a>' +
@@ -201,6 +251,7 @@
   function resetForm() {
     state.editing = null;
     $('#lecForm').reset();
+    renderParts([{ title: '', url: '' }]);
     $('#pDate').value = todayISO();
     $('#pGrade').value = 'three';
     $('#formTitle').textContent = 'إضافة محاضرة جديدة';
@@ -212,7 +263,7 @@
     state.editing = i;
     $('#pTitle').value = l.title || '';
     $('#pDesc').value = l.desc || '';
-    $('#pVideo').value = l.video || '';
+    renderParts(partsOfLec(l));
     $('#pDate').value = l.date || todayISO();
     $('#pGrade').value = gradeOf(l);
     $('#pFile').value = '';
@@ -234,18 +285,32 @@
   }
   function wireForm() {
     $('#pCancel').addEventListener('click', resetForm);
+    $('#pAddPart').addEventListener('click', function () { addPartRow({}); });
     $('#lecForm').addEventListener('submit', function (e) {
       e.preventDefault();
       var title = $('#pTitle').value.trim();
-      var video = $('#pVideo').value.trim();
+      var parts = readParts();
       if (!title) { toast('اكتب عنوان المحاضرة.', 'err'); return; }
-      if (video && !/^https?:\/\//i.test(video)) { toast('لينك الحصة لازم يبدأ بـ https://', 'err'); return; }
+      for (var pi = 0; pi < parts.length; pi++) {
+        if (!/^https?:\/\//i.test(parts[pi].url)) {
+          toast('لينك الجزء ' + (pi + 1) + ' لازم يبدأ بـ https://', 'err'); return;
+        }
+      }
       var fileInput = $('#pFile'), file = fileInput.files && fileInput.files[0];
       var btn = $('#pSave'), idx = state.editing, arr = state.lectures.slice();
       var item = idx != null ? Object.assign({}, arr[idx]) : { id: 'lec-' + Date.now() };
       item.title = title;
       item.desc = $('#pDesc').value.trim();
-      item.video = video;
+      if (parts.length === 1 && !parts[0].title) {
+        item.video = parts[0].url;
+        delete item.videos;
+      } else if (parts.length) {
+        item.videos = parts;
+        item.video = parts[0].url;
+      } else {
+        item.video = '';
+        delete item.videos;
+      }
       item.date = $('#pDate').value || todayISO();
       item.grade = $('#pGrade').value === 'two' ? 'two' : 'three';
 
@@ -591,6 +656,7 @@
   function init() {
     loadCfg();
     wireGate(); wireTabs(); wireForm(); wireSettings(); wireExamForm(); syncExamGrade();
+    renderParts([{ title: '', url: '' }]);
     $('#pDate').value = todayISO();
     if (CFG) { showApp(); loadAll(); } else { showGate(); }
   }

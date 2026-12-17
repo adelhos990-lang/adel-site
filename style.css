@@ -156,6 +156,14 @@ section{padding:46px 0}
 .about .q{font-family:var(--font-dis);font-size:34px;line-height:.8;color:var(--gold);opacity:.65;margin-top:6px}
 .about p{margin:0;color:#C7D3E3;font-size:14.5px;line-height:1.85;white-space:pre-line}
 
+/* lecture video parts */
+.part{margin:0 0 14px}
+.part:last-child{margin-bottom:0}
+.part-t{display:flex;align-items:center;gap:10px;margin:0 0 10px;
+  font-family:var(--font-dis);font-weight:800;font-size:15px;color:#EDE3CF}
+.part-t .pn{font-family:var(--font-en);font-size:10.5px;letter-spacing:.12em;color:var(--gold-2);
+  border:1px solid var(--line);border-radius:8px;padding:3px 7px}
+
 /* ---------- lecture list (cards) ---------- */
 .lec-cards{display:grid;gap:12px;padding-bottom:8px}
 .lec-card{display:grid;grid-template-columns:auto 1fr auto;gap:14px;align-items:center;padding:16px;
