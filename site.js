@@ -266,8 +266,22 @@
 
   /* ---- install as app ---- */
   var deferredPrompt = null;
+  function hideInstallCards() {
+    $$('[data-install-card]').forEach(function (c) { c.classList.add('hidden'); });
+    $$('[data-install]').forEach(function (b) { b.classList.add('hidden'); });
+  }
+  function isStandalone() {
+    return (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+  }
   function setupInstall() {
-    var standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+    var standalone = isStandalone();
+    if (standalone) hideInstallCards();
+    try {
+      var mq = window.matchMedia('(display-mode: standalone)');
+      var onChange = function (e) { if (e.matches) hideInstallCards(); };
+      if (mq.addEventListener) mq.addEventListener('change', onChange);
+      else if (mq.addListener) mq.addListener(onChange);
+    } catch (err) {}
     window.addEventListener('beforeinstallprompt', function (e) {
       e.preventDefault();
       deferredPrompt = e;
@@ -286,7 +300,7 @@
       });
     });
     window.addEventListener('appinstalled', function () {
-      $$('[data-install]').forEach(function (b) { b.classList.add('hidden'); });
+      hideInstallCards();
     });
   }
 

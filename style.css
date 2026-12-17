@@ -105,7 +105,7 @@ section{padding:46px 0}
 .sec-head h2{font-family:var(--font-dis);font-weight:800;font-size:clamp(1.3rem,4.6vw,1.85rem);margin:0;letter-spacing:-.01em}
 .sec-head p{margin:6px 0 0;color:var(--muted-2);font-size:13.5px}
 .features{display:grid;gap:14px}
-@media(min-width:760px){.features{grid-template-columns:repeat(4,1fr)}}
+@media(min-width:760px){.features{grid-template-columns:repeat(3,1fr)}}
 .feature{padding:22px;border-radius:var(--r-md);border:1px solid var(--line);background:var(--card);transition:.22s}
 .feature:hover{border-color:rgba(242,200,121,.3);background:var(--card-2);transform:translateY(-3px)}
 .feature .ico{width:44px;height:44px;border-radius:13px;display:grid;place-items:center;margin-bottom:14px;
@@ -154,7 +154,7 @@ section{padding:46px 0}
   border:1px solid var(--line);background:linear-gradient(100deg,rgba(242,200,121,.07),rgba(255,255,255,.02));
   border-inline-start:3px solid rgba(242,200,121,.6)}
 .about .q{font-family:var(--font-dis);font-size:34px;line-height:.8;color:var(--gold);opacity:.65;margin-top:6px}
-.about p{margin:0;color:#C7D3E3;font-size:14.5px;line-height:1.85}
+.about p{margin:0;color:#C7D3E3;font-size:14.5px;line-height:1.85;white-space:pre-line}
 
 /* ---------- lecture list (cards) ---------- */
 .lec-cards{display:grid;gap:12px;padding-bottom:8px}
