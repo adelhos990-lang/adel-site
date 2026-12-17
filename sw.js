@@ -1,9 +1,9 @@
 /* Adel Hossam site — service worker (offline shell, fresh data) */
-var CACHE = 'ah-site-v13';
+var CACHE = 'ah-site-v14';
 var SHELL = [
   './', './index.html', './secondary-three.html', './secondary-two.html', './lecture.html',
   './exam.html', './style.css', './theme-dark.css', './theme.js', './site.js', './exams.js',
-  './adel-hossam.jpg', './favicon.svg',
+  './adel-hossam.jpg',
   './icon-192.png', './icon-512.png',
   './manifest.webmanifest'
 ];
@@ -49,7 +49,17 @@ self.addEventListener('fetch', function (e) {
     return;
   }
 
-  /* assets: cache first */
+  /* styles and scripts: network first so a deploy is never masked by an old copy */
+  if (/\.(css|js)$/.test(url.pathname)) {
+    e.respondWith(fetch(req).then(function (res) {
+      var copy = res.clone();
+      caches.open(CACHE).then(function (c) { c.put(req, copy); });
+      return res;
+    }).catch(function () { return caches.match(req); }));
+    return;
+  }
+
+  /* other assets (images, fonts): cache first */
   e.respondWith(caches.match(req).then(function (hit) {
     return hit || fetch(req).then(function (res) {
       var copy = res.clone();
