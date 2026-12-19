@@ -231,3 +231,82 @@ the switch does not appear there.
 Arabic RTL with English section labels, mobile first. Fonts: Baloo Bhaijaan 2 +
 Tajawal (headings) + IBM Plex Sans Arabic (body) + Space Grotesk (English
 labels).
+
+---
+
+## Accounts, part locks, view limits (v17)
+
+The site now has student accounts. Everything is client-side on the free Spark
+plan: Firebase Auth for sign-in, Firestore for profiles, view counts and exam
+results. No Cloud Functions, no server.
+
+### One-time setup (the teacher does this once)
+
+1. **Firebase project** — <https://console.firebase.google.com> → add project.
+2. **Authentication → Sign-in method → Email/Password → Enable.** Without this
+   every sign-up fails with `auth/operation-not-allowed`.
+3. **Firestore Database → Create database** (production mode, region
+   `eur3` or the nearest one).
+4. **Project settings → Your apps → Web app** — copy the config object into
+   `firebase-config.js` and set `adminEmail` to the teacher's own email.
+5. **Firestore → Rules** — paste all of `firestore.rules`, change
+   `PASTE_YOUR_EMAIL` to the same email, press Publish.
+6. Open the site, go to `login.html`, press `حساب جديد` and sign up with that
+   same email. That account is the teacher: it is auto-approved and it is the
+   only account that can approve anybody else.
+
+Until step 4 is done the site keeps working exactly as before (no gate, no
+locks): `AH_CONFIG` still holds the `PASTE_...` placeholders, so `auth.js`
+switches itself off.
+
+### How it behaves
+
+- **The exam comes first.** A lesson that has an exam linked to it (`lecture` in
+  `exams.json`) is gated by that exam: opening the lesson sends the student
+  straight to the exam, and the lesson stays shut, with no video and no parts,
+  until their best score on it reaches the exam's pass mark. Failing keeps them
+  on the exam; retakes are allowed and the best attempt counts. A lesson with no
+  linked exam stays open, so link an exam to every lesson that should be gated.
+- **Pass mark** is `pass` on the exam, a percentage, default 50 (= half the
+  total). The teacher sets it in `admin.html` → `الامتحانات` → `درجة النجاح (%)`.
+- A student opens any lecture → gate → `حساب جديد` → the account is created
+  with `status: "pending"` and they see only «حسابك مستني موافقة المستر».
+  The page listens to their own document, so it unlocks by itself the moment the
+  teacher approves.
+- The teacher's `admin.html` gets a `الطلاب` tab: the pending queue with
+  `موافق` / `ارفض`, then every student with their views per part and their exam
+  results (score, start, finish, duration).
+- Part 2 stays locked until part 1 has one counted view. The lock says
+  «اتفرج على «<part title>» الأول».
+- A view counts after 3 minutes of real playback (`viewSeconds` in
+  `firebase-config.js`), tracked with the YouTube IFrame API: the timer only
+  runs while the player reports `PLAYING`. Pausing, seeking and buffering do not
+  count, and a reload starts that part's 3 minutes again.
+- After `maxViews` (3) the part shows «خلصت مشاهداتك، كلّم المستر».
+- Every exam attempt is one document: score, total, start, finish. Attempts are
+  append-only; retakes are allowed and each one is recorded.
+- Video links live in Firestore (`lectures/{id}`), not in `lectures.json`, so
+  the public repo does not hand out the YouTube URLs. `admin.html` →
+  `الطلاب` → `تأمين لينكات الحصص` moves the existing links over in one click
+  and rewrites `lectures.json` without them.
+
+### Data shape
+
+```
+users/{uid}                       name, email, status(pending|approved|rejected), createdAt, approvedAt
+users/{uid}/views/{lectureId}__{part}   lectureId, part, lectureTitle, partTitle, count, firstAt, lastAt
+users/{uid}/results/{autoId}      examId, examTitle, correct, total, startedAt, finishedAt
+lectures/{lectureId}              videos[], video, updatedAt
+```
+
+### Known limits (be honest with the teacher)
+
+- The repo is public, so before the links are moved to Firestore anyone could
+  read the YouTube URLs from `lectures.json` on GitHub. After the move they are
+  behind the rules.
+- Scores and view counts are written by the browser, because there is no server
+  on the free plan. The rules stop a student from touching anyone else's data
+  and cap a part at `maxViews`, but a student who opens the browser console can
+  still fake their own count or score. This is a deterrent for normal use, not
+  an exam-proof system.
+- One Google account can always sign up a second time with another email.

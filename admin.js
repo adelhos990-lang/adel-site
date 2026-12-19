@@ -314,6 +314,15 @@
       item.date = $('#pDate').value || todayISO();
       item.grade = $('#pGrade').value === 'two' ? 'two' : 'three';
 
+      /* اللينكات بتتحفظ في Firestore (مش في الريبو العام) لما المستر يكون داخل */
+      var media = null;
+      if (window.AH && AH.saveLectureMedia && AH.enabled && AH.enabled() && AH.isAdmin()) {
+        media = { videos: parts, video: parts.length ? parts[0].url : '' };
+        item.parts = parts.length;
+        delete item.videos;
+        item.video = '';
+      }
+
       btn.disabled = true; btn.innerHTML = '<span class="spin"></span> بنحفظ…';
       var chain = Promise.resolve();
       if (file) {
@@ -344,6 +353,13 @@
         });
       }
       chain.then(function () {
+        if (!media) return;
+        return AH.saveLectureMedia(item.id, media).catch(function () {
+          /* لو الفايربيز رفض، نرجّع اللينكات للملف العادي عشان المحاضرة متضيعش */
+          if (parts.length) { item.videos = parts; item.video = parts[0].url; }
+          toast('مش قادر أحفظ اللينكات في الفايربيز — اتحفظت في الملف العادي.', 'err');
+        });
+      }).then(function () {
         if (idx != null) arr[idx] = item; else arr.push(item);
         return saveJSON('lectures.json', { lectures: arr },
           (idx != null ? 'تعديل محاضرة: ' : 'إضافة محاضرة: ') + title);
@@ -436,7 +452,8 @@
       var n = (x.questions || []).length;
       return '<div class="item"><div class="n">' + (i + 1 < 10 ? '0' : '') + (i + 1) + '</div>' +
         '<div class="t"><b>' + esc(x.title || 'بدون عنوان') + '</b><span>' +
-        GRADE_LABEL[gradeOf(x)] + ' · ' + n + (n === 1 ? ' سؤال' : ' أسئلة') + (x.lecture ? ' · مرتبط بمحاضرة' : '') + '</span></div>' +
+        GRADE_LABEL[gradeOf(x)] + ' · ' + n + (n === 1 ? ' سؤال' : ' أسئلة') +
+        ' · النجاح <bdi>' + (x.pass == null ? 50 : x.pass) + '%</bdi>' + (x.lecture ? ' · مرتبط بمحاضرة' : '') + '</span></div>' +
         '<div class="ops">' +
         '<a class="btn btn-ghost btn-sm" href="exam.html?id=' + encodeURIComponent(x.id || '') + '" target="_blank" rel="noopener">معاينة</a>' +
         '<button class="btn btn-ghost btn-sm" data-exedit="' + i + '">تعديل</button>' +
@@ -511,6 +528,7 @@
     state.qs = [blankQ()];
     var f = $('#exForm'); if (f) f.reset();
     $('#eGrade').value = 'three';
+    var ep0 = $('#ePass'); if (ep0) ep0.value = 50;
     $('#exFormTitle').textContent = 'إضافة امتحان جديد';
     $('#eSave').textContent = 'حفظ الامتحان';
     $('#eCancel').classList.add('hidden');
@@ -522,6 +540,7 @@
     state.editingExam = i;
     $('#eTitle').value = x.title || '';
     $('#eDesc').value = x.desc || '';
+    var ep = $('#ePass'); if (ep) ep.value = (x.pass == null ? 50 : x.pass);
     fillLectureSelect();
     $('#eLecture').value = x.lecture || '';
     $('#eGrade').value = gradeOf(x);
@@ -628,6 +647,8 @@
       item.desc = $('#eDesc').value.trim();
       item.lecture = $('#eLecture').value || '';
       item.grade = $('#eGrade').value === 'two' ? 'two' : 'three';
+      var pv = parseInt(($('#ePass') || {}).value, 10);
+      item.pass = isNaN(pv) ? 50 : Math.max(0, Math.min(100, pv));
       item.questions = cleaned;
       if (idx != null) arr[idx] = item; else arr.push(item);
 
@@ -653,6 +674,13 @@
     });
   }
 
+  window.AH_ADMIN = {
+    getFile: function (p) { return getFile(p); },
+    saveJSON: function (p, o, m) { return saveJSON(p, o, m); },
+    toast: toast,
+    cfg: function () { return CFG; }
+  };
+
   function init() {
     loadCfg();
     wireGate(); wireTabs(); wireForm(); wireSettings(); wireExamForm(); syncExamGrade();
@@ -660,6 +688,326 @@
     $('#pDate').value = todayISO();
     if (CFG) { showApp(); loadAll(); } else { showGate(); }
   }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();
+
+/* ==========================================================================
+   تبويب الطلاب — الموافقات، المشاهدات، درجات الامتحانات
+   ========================================================================== */
+(function () {
+  var AH = window.AH;
+  if (!AH) return;
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+  function esc(s) { return AH.esc(s); }
+  function el(id) { return document.getElementById(id); }
+
+  var students = [], loaded = {}, pendingUnsub = null, started = false, booted = false;
+  var EXAMS = {};
+
+  function loadExams() {
+    return fetch('exams.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); })
+      .then(function (d) {
+        EXAMS = {};
+        (d.exams || []).forEach(function (x) { EXAMS[String(x.id)] = x; });
+      }).catch(function () {});
+  }
+
+  /* --------------------------------------------------------------- render */
+  function renderPending(list) {
+    var box = el('stPending');
+    if (!box) return;
+    var badge = el('pendBadge');
+    if (list === null) {
+      box.innerHTML = '<p class="note err">مش قادر أقرأ الطلبات. جرّب تحديث الصفحة.</p>';
+      return;
+    }
+    if (badge) { badge.textContent = list.length; badge.hidden = !list.length; }
+    var cnt = el('stPendCount'); if (cnt) cnt.textContent = list.length;
+    if (!list.length) { box.innerHTML = '<p class="note">مفيش طلبات مستنية دلوقتي.</p>'; return; }
+    box.innerHTML = list.map(function (u) {
+      return '<div class="item" data-pend="' + esc(u.uid) + '">' +
+        '<div class="n">' + esc(String(u.name || '?').slice(0, 1)) + '</div>' +
+        '<div class="t"><b>' + esc(u.name || 'بدون اسم') + '</b><span>' + esc(u.email || '') + ' · ' + esc(AH.fmtWhen(u.createdAt)) + '</span></div>' +
+        '<div class="ops"><button class="btn btn-gold btn-sm" data-ok type="button">موافق</button>' +
+        '<button class="btn btn-danger btn-sm" data-no type="button">ارفض</button></div></div>';
+    }).join('');
+    $$('[data-ok]', box).forEach(function (b) { b.addEventListener('click', function () { decide(b, 'approved'); }); });
+    $$('[data-no]', box).forEach(function (b) { b.addEventListener('click', function () { decide(b, 'rejected'); }); });
+  }
+
+  function decide(btn, status) {
+    var row = btn.closest('[data-pend]');
+    if (!row) return;
+    var uid = row.getAttribute('data-pend');
+    var ops = row.querySelector('.ops');
+    ops.innerHTML = '<span class="note">لحظة…</span>';
+    AH.setUserStatus(uid, status).then(function () {
+      if (window.AH_ADMIN) AH_ADMIN.toast(status === 'approved' ? 'تمت الموافقة ✓' : 'اترفض.');
+      loadStudents();
+    }).catch(function (e) {
+      if (window.AH_ADMIN) AH_ADMIN.toast((e && e.message) || 'مش قادر أنفّذ.', 'err');
+      ops.innerHTML = '';
+    });
+  }
+
+  function statusBadge(u) {
+    if (u.status === 'approved') return '<span class="badge ok">مفعّل</span>';
+    if (u.status === 'pending') return '<span class="badge wait">مستني</span>';
+    return '<span class="badge bad">مرفوض</span>';
+  }
+
+  function renderStudents() {
+    var box = el('stList');
+    if (!box) return;
+    if (!students.length) { box.innerHTML = '<p class="note">لسه مفيش طلاب مسجلين.</p>'; return; }
+    box.innerHTML = students.map(function (u) {
+      return '<div class="stu" data-uid="' + esc(u.uid) + '">' +
+        '<button class="stu-head" type="button">' +
+        '<span class="av">' + esc(String(u.name || '?').slice(0, 1)) + '</span>' +
+        '<span class="stu-main"><b>' + esc(u.name || 'بدون اسم') + '</b><span>' + esc(u.email || '') + ' · انضم ' + esc(AH.fmtDay(u.createdAt)) + '</span></span>' +
+        statusBadge(u) +
+        '<span class="stu-sum" data-sum></span>' +
+        '</button>' +
+        '<div class="stu-body" hidden></div></div>';
+    }).join('');
+    $$('.stu-head', box).forEach(function (h) {
+      h.addEventListener('click', function () { toggle(h.parentNode); });
+    });
+  }
+
+  function summary(d) {
+    var v = (d.views || []).length, r = (d.results || []).length;
+    return v + ' جزء · ' + r + ' امتحان';
+  }
+
+  function detailHTML(d) {
+    var v = d.views || [], r = d.results || [];
+    var vh = v.length ? v.map(function (x) {
+      var t = (x.lectureTitle || x.lectureId || 'محاضرة');
+      var pt = x.partTitle ? ' — ' + x.partTitle : ' — الجزء ' + ((+x.part || 0) + 1);
+      return '<div class="stu-row"><span class="stu-k">' + esc(t) + esc(pt) + '</span>' +
+        '<span class="stu-v">' + (+x.count || 0) + ' من ' + AH.maxViews + ' · آخر مرة ' + esc(AH.fmtWhen(x.lastAt)) + '</span></div>';
+    }).join('') : '<p class="note">لسه مفتحش أي جزء.</p>';
+    var rh = r.length ? r.map(function (x) {
+      var a = AH.toDate(x.startedAt), b = AH.toDate(x.finishedAt);
+      var dur = (a && b) ? Math.round((b.getTime() - a.getTime()) / 1000) : null;
+      var exDef = EXAMS[String(x.examId)] || {};
+      var need = AH.passMark(exDef);
+      var pct = (+x.total ? Math.round((+x.correct / +x.total) * 100) : 0);
+      var okMark = pct >= need;
+      return '<div class="stu-row"><span class="stu-k">' + esc(x.examTitle || x.examId || 'امتحان') +
+        ' <span class="badge ' + (okMark ? 'ok' : 'wait') + '">' + (okMark ? 'عدّى' : 'لسه <bdi>' + need + '%</bdi>') + '</span></span>' +
+        '<span class="stu-v"><b>' + (+x.correct || 0) + '/' + (+x.total || 0) + '</b>' +
+        ' · بدأ ' + esc(AH.fmtClock(x.startedAt)) + ' · خلّص ' + esc(AH.fmtClock(x.finishedAt)) +
+        (dur != null ? ' · ' + esc(AH.fmtMinutes(dur)) : '') +
+        ' · ' + esc(AH.fmtDay(x.finishedAt)) + '</span></div>';
+    }).join('') : '<p class="note">لسه محلش أي امتحان.</p>';
+    return '<div class="stu-sec"><h4>المشاهدات <span>' + v.length + '</span></h4>' + vh + '</div>' +
+      '<div class="stu-sec"><h4>الامتحانات <span>' + r.length + '</span></h4>' + rh + '</div>';
+  }
+
+  function toggle(stu) {
+    var body = stu.querySelector('.stu-body');
+    var uid = stu.getAttribute('data-uid');
+    if (!body) return;
+    if (!body.hidden) { body.hidden = true; stu.classList.remove('open'); return; }
+    body.hidden = false; stu.classList.add('open');
+    if (loaded[uid]) { body.innerHTML = detailHTML(loaded[uid]); return; }
+    body.innerHTML = '<p class="note">بجيب البيانات…</p>';
+    AH.studentData(uid).then(function (d) {
+      loaded[uid] = d;
+      body.innerHTML = detailHTML(d);
+      var sum = stu.querySelector('[data-sum]');
+      if (sum) sum.textContent = summary(d);
+    }).catch(function () {
+      body.innerHTML = '<p class="note err">مش قادر أقرأ بيانات الطالب.</p>';
+    });
+  }
+
+  function loadStudents(force) {
+    var box = el('stList');
+    if (!box) return;
+    if (!students.length || force) box.innerHTML = '<p class="note">بجيب الطلاب…</p>';
+    loaded = {};
+    AH.listStudents().then(function (list) {
+      students = list;
+      renderStudents();
+    }).catch(function () {
+      box.innerHTML = '<p class="note err">مش قادر أقرأ الطلاب. اتأكد من صلاحيات Firestore.</p>';
+    });
+  }
+
+  function loadAll() {
+    var btn = el('stAll');
+    if (!students.length) { if (window.AH_ADMIN) AH_ADMIN.toast('مفيش طلاب.', 'err'); return; }
+    var i = 0;
+    if (btn) { btn.disabled = true; btn.textContent = 'بجيب… 0/' + students.length; }
+    function next() {
+      if (i >= students.length) {
+        if (btn) { btn.disabled = false; btn.textContent = 'اعرض بيانات كل الطلاب'; }
+        if (window.AH_ADMIN) AH_ADMIN.toast('تم ✓');
+        return;
+      }
+      var u = students[i];
+      if (btn) btn.textContent = 'بجيب… ' + (i + 1) + '/' + students.length;
+      AH.studentData(u.uid).then(function (d) {
+        loaded[u.uid] = d;
+        var stu = $('.stu[data-uid="' + u.uid + '"]');
+        if (stu) {
+          var body = stu.querySelector('.stu-body');
+          if (body && !body.hidden) body.innerHTML = detailHTML(d);
+          var sum = stu.querySelector('[data-sum]');
+          if (sum) sum.textContent = summary(d);
+        }
+      }).catch(function () {}).then(function () { i++; next(); });
+    }
+    next();
+  }
+
+  /* ------------------------------------------------ links to Firestore */
+  function countUnsecure() {
+    var note = el('stSecure');
+    var A = window.AH_ADMIN;
+    if (!A || !A.cfg()) { if (note) note.textContent = 'سجّل دخول GitHub الأول (من تاب المحاضرات).'; return; }
+    if (note) note.textContent = 'بشوف المحاضرات…';
+    A.getFile('lectures.json').then(function (f) {
+      if (!f) { if (note) note.textContent = 'مفيش lectures.json.'; return; }
+      var list = (JSON.parse(f.text).lectures) || [];
+      var open = list.filter(function (l) {
+        return (Array.isArray(l.videos) && l.videos.length) || l.video;
+      }).length;
+      if (note) {
+        note.className = 'note';
+        note.textContent = open
+          ? ('فيه ' + open + ' محاضرة لينكاتها لسه في الملف العام (أي حد يقدر يشوفها من GitHub). دوس الزرار ده مرة واحدة.')
+          : 'تمام — كل لينكات المحاضرات بقت في الفايربيز.';
+      }
+    }).catch(function () { if (note) note.textContent = 'مش قادر أقرأ lectures.json.'; });
+  }
+
+  function secureVideos() {
+    var A = window.AH_ADMIN;
+    if (!A || !A.cfg()) { AH_ADMIN.toast('سجّل دخول GitHub الأول.', 'err'); return; }
+    if (!confirm('هننقل لينكات كل المحاضرات للفايربيز ونشيلها من الملف العام. نكمل؟')) return;
+    var note = el('stSecure'), btn = el('stSecureGo');
+    if (btn) { btn.disabled = true; btn.textContent = 'بنقل…'; }
+    if (note) { note.className = 'note'; note.textContent = 'بجيب قائمة المحاضرات…'; }
+    var moved = 0, skip = 0;
+    A.getFile('lectures.json').then(function (f) {
+      if (!f) throw new Error('مفيش lectures.json في الريبو.');
+      var data = JSON.parse(f.text);
+      var list = data.lectures || [];
+      var chain = Promise.resolve();
+      list.forEach(function (l) {
+        chain = chain.then(function () {
+          var videos = Array.isArray(l.videos) && l.videos.length
+            ? l.videos
+            : (l.video ? [{ title: '', url: l.video }] : []);
+          if (!videos.length) { skip++; return; }
+          if (note) note.textContent = 'بنقل: ' + (l.title || l.id) + '…';
+          return AH.saveLectureMedia(l.id, { videos: videos, video: l.video || '' }).then(function () {
+            moved++;
+            l.parts = videos.length;
+            delete l.videos;
+            l.video = '';
+          });
+        });
+      });
+      return chain.then(function () {
+        return A.saveJSON('lectures.json', { lectures: list }, 'نقل لينكات الحصص للفايربيز');
+      });
+    }).then(function () {
+      if (note) note.textContent = 'تم: ' + moved + ' محاضرة اتأمنت' + (skip ? '، و' + skip + ' ملهاش لينكات' : '') + '.';
+      AH_ADMIN.toast('تم ✓');
+    }).catch(function (e) {
+      if (note) note.textContent = (e && e.message) || 'فشل.';
+      AH_ADMIN.toast((e && e.message) || 'فشل.', 'err');
+    }).then(function () {
+      if (btn) { btn.disabled = false; btn.textContent = 'انقل اللينكات للفايربيز'; }
+    });
+  }
+
+  /* ---------------------------------------------------------------- state */
+  function showSignin(msg, disabled) {
+    el('stSignin').classList.remove('hidden');
+    el('stApp').classList.add('hidden');
+    var n = el('stSigninNote');
+    if (n) { n.textContent = msg || ''; n.className = 'note' + (msg ? ' err' : ''); }
+    var f = el('stForm');
+    if (f) {
+      $$('input, button', f).forEach(function (x) {
+        if (x.id === 'stOutTop') return;
+        x.disabled = !!disabled;
+      });
+    }
+    var out = el('stOutTop');
+    if (out) out.hidden = !AH.state.user;
+  }
+
+  function showApp() {
+    el('stSignin').classList.add('hidden');
+    el('stApp').classList.remove('hidden');
+  }
+
+  function onState(st) {
+    if (!el('stSignin')) return;
+    if (!AH.enabled || !AH.enabled()) {
+      showSignin('الحسابات محتاجة إعدادات Firebase في ملف firebase-config.js (لازم تحطها الأول).', true);
+      return;
+    }
+    if (!st.ready) return;
+    if (st.error === 'noconfig') { showSignin('الحسابات محتاجة إعدادات Firebase في ملف firebase-config.js.', true); return; }
+    if (!st.user) { showSignin('', false); return; }
+    if (!AH.isAdmin()) {
+      showSignin('الإيميل ده (' + st.user.email + ') مش إيميل المستر. اخرج وسجّل بإيميلك إنت.', true);
+      return;
+    }
+    showApp();
+    start();
+  }
+
+  function start() {
+    if (started) return;
+    started = true;
+    var who = el('stWho');
+    if (who) {
+      who.innerHTML = 'داخل كـ <b>' + esc(AH.state.user.email) + '</b> · <a href="#" id="stOut">خروج من الحساب</a>';
+      var out = document.getElementById('stOut');
+      if (out) out.addEventListener('click', function (e) { e.preventDefault(); AH.signOut(); location.reload(); });
+    }
+    pendingUnsub = AH.watchPending(renderPending);
+    loadExams().then(loadStudents, loadStudents);
+    var rl = el('stReload'); if (rl) rl.addEventListener('click', function () { loadStudents(true); countUnsecure(); });
+    var all = el('stAll'); if (all) all.addEventListener('click', loadAll);
+    var go = el('stSecureGo'); if (go) go.addEventListener('click', secureVideos);
+    countUnsecure();
+  }
+
+  function init() {
+    if (booted) return;
+    booted = true;
+    var form = el('stForm');
+    if (!form) return;
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var email = el('stEmail').value.trim(), pass = el('stPass').value;
+      var btn = el('stGo'), note = el('stSigninNote');
+      if (!email || !pass) { if (note) { note.textContent = 'اكتب الإيميل والباسورد.'; note.className = 'note err'; } return; }
+      btn.disabled = true; btn.textContent = 'بيدخل…';
+      AH.signIn(email, pass).then(function () {
+        btn.disabled = false; btn.textContent = 'دخول';
+      }).catch(function (err) {
+        btn.disabled = false; btn.textContent = 'دخول';
+        if (note) { note.textContent = AH.authError(err); note.className = 'note err'; }
+      });
+    });
+    var top = el('stOutTop');
+    if (top) top.addEventListener('click', function () { AH.signOut(); location.reload(); });
+    AH.on(onState);
+  }
+
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
 })();

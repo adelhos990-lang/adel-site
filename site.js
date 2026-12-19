@@ -73,6 +73,7 @@
   /* ---- site settings ---- */
   function applySite() {
     loadJSON('site.json').then(function (s) {
+      window.__siteSettings = s;
       $$('[data-site]').forEach(function (el) {
         var v = s[el.getAttribute('data-site')];
         if (v) el.textContent = v;
@@ -125,12 +126,13 @@
     var items = [];
     function card(l, i) {
       var parts = partsOf(l), hasPdf = /^[\w./-]+\.pdf$/i.test(String(l.pdf || ''));
+      var nParts = partCount(l);
       return '<a class="lec-card" href="lecture.html?id=' + encodeURIComponent(l.id || 'lec-' + (i + 1)) + '">' +
         '<span class="num">' + pad(i + 1) + '<small>LEC</small></span>' +
         '<span class="body"><h3>' + esc(l.title || ('Lec.' + (i + 1))) + '</h3>' +
         (l.desc ? '<p>' + esc(l.desc) + '</p>' : '') +
         '<span class="meta">' + (l.date ? '<span>' + esc(fmtDate(l.date)) + '</span>' : '') +
-        (parts.length ? '<span class="tag">' + ICON.play + ' ' + (parts.length > 1 ? (parts.length === 2 ? 'جزءان' : parts.length + ' أجزاء') : 'حصة') + '</span>' : '') +
+        (nParts ? '<span class="tag">' + ICON.play + ' ' + (nParts > 1 ? (nParts === 2 ? 'جزءان' : nParts + ' أجزاء') : 'حصة') + '</span>' : '') +
         (hasPdf ? '<span class="tag">' + ICON.pdf + ' PDF</span>' : '') + '</span></span>' +
         '<span class="chev">' + ICON.chev + '</span></a>';
     }
@@ -160,10 +162,26 @@
   }
 
   /* ---- single lecture page ---- */
+  function partCount(l) {
+    var n = parseInt(l && l.parts, 10);
+    if (n > 0) return n;
+    return partsOf(l).length;
+  }
+
   function renderLecture() {
     var page = $('#lecturePage');
     if (!page) return;
+    if (window.AH && AH.gate) {
+      AH.gate(page, { onApproved: function () { renderLectureNow(page); } });
+    } else {
+      renderLectureNow(page);
+    }
+  }
+
+  function renderLectureNow(page) {
     var id = new URLSearchParams(location.search).get('id');
+    var useAccounts = !!(window.AH && AH.Lecture && AH.enabled && AH.enabled());
+    var isAdmin = !!(window.AH && AH.isAdmin && AH.isAdmin());
     loadJSON('lectures.json').then(function (d) {
       var all = d.lectures || [];
       var i = -1;
@@ -175,118 +193,161 @@
           '<p style="margin-top:14px"><a class="chip solid" href="index.html">رجوع للرئيسية</a></p></div>';
         return;
       }
-      var l = all[i], lg = gradeOf(l);
-      var items = all.filter(function (x) { return gradeOf(x) === lg; });
-      i = items.indexOf(l);
-      var parts = partsOf(l);
-      var hasPdf = /^[\w./-]+\.pdf$/i.test(String(l.pdf || ''));
-      document.title = (l.title || 'محاضرة') + ' | م. عادل حسام';
-
-      var session = '';
-      if (parts.length) {
-        session = parts.map(function (pt, pi) {
-          var pv = videoInfo(pt.url), inner = '';
-          if (pv.kind === 'youtube') {
-            inner = '<button class="video-card" type="button" data-embed="https://www.youtube-nocookie.com/embed/' + esc(pv.id) + '?autoplay=1&rel=0">' +
-              '<span class="poster" style="background-image:url(https://i.ytimg.com/vi/' + esc(pv.id) + '/hqdefault.jpg)"></span>' +
-              '<span class="playbig">' + ICON.play + '</span>' +
-              '<span class="vlabel">' + esc(pv.label) + ' · اضغط للتشغيل</span></button>';
-          } else if (pv.kind === 'drive') {
-            inner = '<a class="video-card linkcard" href="' + esc(pv.url) + '" target="_blank" rel="noopener">' +
-              '<span class="playbig">' + ICON.play + '</span><span class="vlabel">افتح الجزء ده على Google Drive</span></a>';
-          } else {
-            inner = '<a class="video-card linkcard" href="' + esc(pv.url) + '" target="_blank" rel="noopener">' +
-              '<span class="playbig">' + ICON.play + '</span><span class="vlabel">افتح الجزء ده</span></a>';
-          }
-          var head = '';
-          if (parts.length > 1 || pt.title) {
-            head = '<div class="part-t"><span class="pn">' + pad(pi + 1) + '</span><span>' + esc(pt.title || ('الجزء ' + (pi + 1))) + '</span></div>';
-          }
-          return '<div class="part">' + head + inner + '</div>';
-        }).join('');
-      } else {
-        session = '<div class="empty small"><h3>لسه مفيش لينك للحصة</h3><p>هيتحط هنا أول ما ينزل.</p></div>';
-      }
-
-      var pdf = '';
-      if (hasPdf) {
-        pdf = '<div class="pdf-actions">' +
-          '<a class="chip solid" href="' + esc(l.pdf) + '" target="_blank" rel="noopener">' + ICON.eye + ' افتح الملف</a>' +
-          '<a class="chip" href="' + esc(l.pdf) + '" download>' + ICON.dl + ' تحميل</a></div>' +
-          (window.innerWidth >= 900
-            ? '<button class="pdf-open" id="pdfOpen" type="button" data-src="' + esc(l.pdf) + '">' +
-              '<span class="pdf-open-ico">' + ICON.pdf + '</span>' +
-              '<span>اعرض الملف هنا</span></button>'
-            : '');
-      } else {
-        pdf = '<div class="empty small"><h3>لسه مفيش ملف PDF</h3><p>هيترفع هنا مع المحاضرة.</p></div>';
-      }
-
-      var examsBlock = '';
-      loadJSON('exams.json').then(function (e) {
-        var mine = (e.exams || []).filter(function (x) { return x && String(x.lecture || '') === String(l.id || ''); });
-        if (!mine.length) return;
-        var host = $('#lectureExams');
-        if (!host) return;
-        host.innerHTML = '<section class="block"><div class="bhead"><span class="bico">' + ICON.exam + '</span>' +
-          '<div><h2>امتحان المحاضرة</h2><span class="en">Quiz</span></div></div>' +
-          '<div class="exam-chips">' + mine.map(function (x) {
-            var n = (x.questions || []).length;
-            return '<a class="chip solid" href="exam.html?id=' + encodeURIComponent(x.id) + '">' +
-              ICON.exam + ' <bdi>' + esc(x.title || 'امتحان') + '</bdi> · ' + n + ' أسئلة</a>';
-          }).join('') + '</div></section>';
-      }).catch(function () {});
-
-      var prev = i > 0 ? items[i - 1] : null, next = i < items.length - 1 ? items[i + 1] : null;
-      var nav = '<div class="lec-nav">' +
-        (prev ? '<a class="chip" href="lecture.html?id=' + encodeURIComponent(prev.id) + '">' + ICON.next + ' ' + esc(prev.title || 'السابقة') + '</a>' : '<span></span>') +
-        (next ? '<a class="chip" href="lecture.html?id=' + encodeURIComponent(next.id) + '">' + esc(next.title || 'التالية') + ' ' + ICON.chev + '</a>' : '<span></span>') +
-        '</div>';
-
-      page.innerHTML =
-        '<div class="crumbs"><a href="index.html">الرئيسية</a><span>/</span>' +
-        '<a href="' + gradePage(lg) + '">' + GRADE_LABEL[lg] + '</a><span>/</span>' +
-        '<span style="opacity:1;color:var(--muted)">' + esc(l.title || 'محاضرة') + '</span></div>' +
-        '<div class="lec-head"><span class="num big">' + pad(i + 1) + '<small>LEC</small></span>' +
-        '<div><h1>' + esc(l.title || ('Lec.' + (i + 1))) + '</h1>' +
-        (l.desc ? '<p class="lead">' + esc(l.desc) + '</p>' : '') +
-        (l.date ? '<div class="meta"><span>' + esc(fmtDate(l.date)) + '</span></div>' : '') +
-        '</div></div>' +
-        '<div class="blocks">' +
-        '<section class="block"><div class="bhead"><span class="bico">' + ICON.play + '</span>' +
-        '<div><h2>الحصة</h2><span class="en">Session</span></div></div>' + session + '</section>' +
-        '<section class="block"><div class="bhead"><span class="bico">' + ICON.pdf + '</span>' +
-        '<div><h2>ملف المحاضرة</h2><span class="en">PDF</span></div></div>' + pdf + '</section>' +
-        '</div><div id="lectureExams"></div>' + nav;
-
-      $$('.video-card[data-embed]').forEach(function (vc) {
-        vc.addEventListener('click', function () {
-          var frame = document.createElement('iframe');
-          frame.src = vc.getAttribute('data-embed');
-          frame.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture';
-          frame.allowFullscreen = true;
-          frame.setAttribute('title', l.title || 'حصة');
-          var wrap = document.createElement('div');
-          wrap.className = 'video-frame';
-          wrap.appendChild(frame);
-          vc.parentNode.replaceChild(wrap, vc);
-        });
+      var l = all[i];
+      return lessonGate(l, isAdmin, useAccounts).then(function (ok) {
+        if (!ok) return;
+        return renderLecturePage(page, all, l, i, useAccounts, isAdmin);
       });
-      var openBtn = $('#pdfOpen');
-      if (openBtn) {
-        openBtn.addEventListener('click', function () {
-          var f = document.createElement('iframe');
-          f.src = openBtn.getAttribute('data-src');
-          f.title = 'معاينة الملف';
-          var box = document.createElement('div');
-          box.className = 'pdf-preview';
-          box.appendChild(f);
-          openBtn.parentNode.replaceChild(box, openBtn);
-        });
-      }
     }).catch(function () {
-      page.innerHTML = '<div class="empty"><h3>مش قادر أحمّل المحاضرة</h3><p>جرّب تحديث الصفحة.</p></div>';
+      page.innerHTML = '<div class="empty"><h3>\u0645\u0634 \u0642\u0627\u062f\u0631 \u0623\u062d\u0645\u0651\u0644 \u0627\u0644\u0645\u062d\u0627\u0636\u0631\u0629</h3><p>\u062c\u0631\u0651\u0628 \u062a\u062d\u062f\u064a\u062b \u0627\u0644\u0635\u0641\u062d\u0629.</p></div>';
     });
+  }
+
+  /* امتحان الحصة بيقفل الحصة: مفيش فيديو ولا أجزاء غير لما الطالب يعدّي */
+  function lessonGate(l, isAdmin, useAccounts) {
+    if (!useAccounts || isAdmin) return Promise.resolve(true);
+    return loadJSON('exams.json').then(function (d) {
+      var mine = (d.exams || []).filter(function (x) {
+        if (!x || String(x.lecture || '') !== String(l.id || '')) return false;
+        return (x.questions || []).some(function (q) { return q && String(q.q || '').trim(); });
+      });
+      if (!mine.length) return true;
+      var ex = mine[0];
+      return AH.getResults().then(function (res) {
+        if (AH.bestPct(res, ex.id) >= AH.passMark(ex)) return true;
+        var back = 'lecture.html?id=' + encodeURIComponent(l.id);
+        location.replace('exam.html?id=' + encodeURIComponent(ex.id) + '&lec=1&back=' + encodeURIComponent(back));
+        return false;
+      });
+    }).catch(function () { return true; });
+  }
+
+  function renderLecturePage(page, all, l, i, useAccounts, isAdmin) {
+    var lg = gradeOf(l);
+      var mediaP = (window.AH && AH.getLectureMedia)
+        ? AH.getLectureMedia(l.id).catch(function () { return null; })
+        : Promise.resolve(null);
+      var viewsP = useAccounts
+        ? AH.getViews(l.id).catch(function () { return {}; })
+        : Promise.resolve({});
+
+      return Promise.all([mediaP, viewsP]).then(function (r) {
+        var media = r[0], views = r[1] || {};
+        var src = (media && ((media.videos && media.videos.length) || media.video)) ? media : l;
+        var parts = partsOf(src);
+        var items = all.filter(function (x) { return gradeOf(x) === lg; });
+        i = items.indexOf(l);
+        var hasPdf = /^[\w./-]+\.pdf$/i.test(String(l.pdf || ''));
+        document.title = (l.title || 'محاضرة') + ' | م. عادل حسام';
+
+        var session = '';
+        if (useAccounts) {
+          session = AH.Lecture.html(l, parts, views, { admin: isAdmin });
+        } else if (parts.length) {
+          session = parts.map(function (pt, pi) {
+            var pv = videoInfo(pt.url), inner = '';
+            if (pv.kind === 'youtube') {
+              inner = '<button class="video-card" type="button" data-embed="https://www.youtube-nocookie.com/embed/' + esc(pv.id) + '?autoplay=1&rel=0">' +
+                '<span class="poster" style="background-image:url(https://i.ytimg.com/vi/' + esc(pv.id) + '/hqdefault.jpg)"></span>' +
+                '<span class="playbig">' + ICON.play + '</span>' +
+                '<span class="vlabel">' + esc(pv.label) + ' · اضغط للتشغيل</span></button>';
+            } else if (pv.kind === 'drive') {
+              inner = '<a class="video-card linkcard" href="' + esc(pv.url) + '" target="_blank" rel="noopener">' +
+                '<span class="playbig">' + ICON.play + '</span><span class="vlabel">افتح الجزء ده على Google Drive</span></a>';
+            } else {
+              inner = '<a class="video-card linkcard" href="' + esc(pv.url) + '" target="_blank" rel="noopener">' +
+                '<span class="playbig">' + ICON.play + '</span><span class="vlabel">افتح الجزء ده</span></a>';
+            }
+            var head = '';
+            if (parts.length > 1 || pt.title) {
+              head = '<div class="part-t"><span class="pn">' + pad(pi + 1) + '</span><span>' + esc(pt.title || ('الجزء ' + (pi + 1))) + '</span></div>';
+            }
+            return '<div class="part">' + head + inner + '</div>';
+          }).join('');
+        } else {
+          session = '<div class="empty small"><h3>لسه مفيش لينك للحصة</h3><p>هيتحط هنا أول ما ينزل.</p></div>';
+        }
+
+        var pdf = '';
+        if (hasPdf) {
+          pdf = '<div class="pdf-actions">' +
+            '<a class="chip solid" href="' + esc(l.pdf) + '" target="_blank" rel="noopener">' + ICON.eye + ' افتح الملف</a>' +
+            '<a class="chip" href="' + esc(l.pdf) + '" download>' + ICON.dl + ' تحميل</a></div>' +
+            (window.innerWidth >= 900
+              ? '<button class="pdf-open" id="pdfOpen" type="button" data-src="' + esc(l.pdf) + '">' +
+                '<span class="pdf-open-ico">' + ICON.pdf + '</span>' +
+                '<span>اعرض الملف هنا</span></button>'
+              : '');
+        } else {
+          pdf = '<div class="empty small"><h3>لسه مفيش ملف PDF</h3><p>هيترفع هنا مع المحاضرة.</p></div>';
+        }
+
+        loadJSON('exams.json').then(function (e) {
+          var mine = (e.exams || []).filter(function (x) { return x && String(x.lecture || '') === String(l.id || ''); });
+          if (!mine.length) return;
+          var host = $('#lectureExams');
+          if (!host) return;
+          host.innerHTML = '<section class="block"><div class="bhead"><span class="bico">' + ICON.exam + '</span>' +
+            '<div><h2>امتحان المحاضرة</h2><span class="en">Quiz</span></div></div>' +
+            '<div class="exam-chips">' + mine.map(function (x) {
+              var n = (x.questions || []).length;
+              return '<a class="chip solid" href="exam.html?id=' + encodeURIComponent(x.id) + '">' +
+                ICON.exam + ' <bdi>' + esc(x.title || 'امتحان') + '</bdi> · ' + n + ' أسئلة</a>';
+            }).join('') + '</div></section>';
+        }).catch(function () {});
+
+        var prev = i > 0 ? items[i - 1] : null, next = i < items.length - 1 ? items[i + 1] : null;
+        var nav = '<div class="lec-nav">' +
+          (prev ? '<a class="chip" href="lecture.html?id=' + encodeURIComponent(prev.id) + '">' + ICON.next + ' ' + esc(prev.title || 'السابقة') + '</a>' : '<span></span>') +
+          (next ? '<a class="chip" href="lecture.html?id=' + encodeURIComponent(next.id) + '">' + esc(next.title || 'التالية') + ' ' + ICON.chev + '</a>' : '<span></span>') +
+          '</div>';
+
+        page.innerHTML =
+          '<div class="crumbs"><a href="index.html">الرئيسية</a><span>/</span>' +
+          '<a href="' + gradePage(lg) + '">' + GRADE_LABEL[lg] + '</a><span>/</span>' +
+          '<span style="opacity:1;color:var(--muted)">' + esc(l.title || 'محاضرة') + '</span></div>' +
+          '<div class="lec-head"><span class="num big">' + pad(i + 1) + '<small>LEC</small></span>' +
+          '<div><h1>' + esc(l.title || ('Lec.' + (i + 1))) + '</h1>' +
+          (l.desc ? '<p class="lead">' + esc(l.desc) + '</p>' : '') +
+          (l.date ? '<div class="meta"><span>' + esc(fmtDate(l.date)) + '</span></div>' : '') +
+          '</div></div>' +
+          '<div class="blocks">' +
+          '<section class="block"><div class="bhead"><span class="bico">' + ICON.play + '</span>' +
+          '<div><h2>الحصة</h2><span class="en">Session</span></div></div><div id="lecSession">' + session + '</div></section>' +
+          '<section class="block"><div class="bhead"><span class="bico">' + ICON.pdf + '</span>' +
+          '<div><h2>ملف المحاضرة</h2><span class="en">PDF</span></div></div>' + pdf + '</section>' +
+          '</div><div id="lectureExams"></div>' + nav;
+
+        if (useAccounts) {
+          AH.Lecture.wire($('#lecSession'), l, parts, views, { admin: isAdmin });
+        } else {
+          $$('.video-card[data-embed]').forEach(function (vc) {
+            vc.addEventListener('click', function () {
+              var frame = document.createElement('iframe');
+              frame.src = vc.getAttribute('data-embed');
+              frame.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture';
+              frame.allowFullscreen = true;
+              frame.setAttribute('title', l.title || 'حصة');
+              var wrap = document.createElement('div');
+              wrap.className = 'video-frame';
+              wrap.appendChild(frame);
+              vc.parentNode.replaceChild(wrap, vc);
+            });
+          });
+        }
+        var openBtn = $('#pdfOpen');
+        if (openBtn) {
+          openBtn.addEventListener('click', function () {
+            var f = document.createElement('iframe');
+            f.src = openBtn.getAttribute('data-src');
+            f.title = 'معاينة الملف';
+            var box = document.createElement('div');
+            box.className = 'pdf-preview';
+            box.appendChild(f);
+            openBtn.parentNode.replaceChild(box, openBtn);
+          });
+        }
+      });
   }
 
   /* ---- install as app ---- */

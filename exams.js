@@ -88,6 +88,15 @@
   function renderExam() {
     var page = $('#examPage');
     if (!page) return;
+    if (window.AH && AH.gate) {
+      AH.gate(page, { onApproved: function () { renderExamNow(page); } });
+    } else {
+      renderExamNow(page);
+    }
+  }
+
+  function renderExamNow(page) {
+    var startedAt = new Date();
     var id = new URLSearchParams(location.search).get('id');
     Promise.all([loadJSON('exams.json'), loadJSON('lectures.json').catch(function () { return { lectures: [] }; })])
       .then(function (r) {
@@ -101,6 +110,7 @@
           return;
         }
         var ex = exams[i], qs = cleanQuestions(ex);
+        var passMark = (function () { var p = parseInt(ex.pass, 10); return isNaN(p) ? 50 : Math.max(0, Math.min(100, p)); })();
         var exGrade = gradeOf(ex);
         var gPage = exGrade === 'two' ? 'secondary-two.html' : 'secondary-three.html';
         document.title = (ex.title || 'امتحان') + ' | م. عادل حسام';
@@ -118,13 +128,16 @@
         var submitted = false;
 
         page.innerHTML =
+          (new URLSearchParams(location.search).get('lec')
+            ? '<div class="exam-gate-note"><b>امتحن الأول.</b> المحاضرة مش هتفتح غير لما تعدّي الامتحان ده — والنجاح من <bdi>' + passMark + '%</bdi>.</div>'
+            : '') +
           '<div class="crumbs"><a href="index.html">الرئيسية</a><span>/</span>' +
           '<a href="' + gPage + '">' + GRADE_LABEL[exGrade] + '</a><span>/</span>' +
           '<span style="opacity:1;color:var(--muted)">' + esc(ex.title || 'امتحان') + '</span></div>' +
           '<div class="lec-head"><span class="num big">' + pad(i + 1) + '<small>EXAM</small></span>' +
           '<div><h1>' + esc(ex.title || ('امتحان ' + (i + 1))) + '</h1>' +
           (ex.desc ? '<p class="lead">' + esc(ex.desc) + '</p>' : '') +
-          '<div class="meta"><span>' + qs.length + (qs.length === 1 ? ' سؤال' : ' أسئلة') + ' · اختيار من متعدد</span>' +
+          '<div class="meta"><span>' + qs.length + (qs.length === 1 ? ' سؤال' : ' أسئلة') + ' · اختيار من متعدد · النجاح من <bdi>' + passMark + '%</bdi></span>' +
           (lec ? '<a class="tag" href="lecture.html?id=' + encodeURIComponent(lec.id) + '">' + ICON.book + ' ' + esc(lec.title || 'المحاضرة') + '</a>' : '') +
           '</div></div></div>' +
           '<div id="examResult"></div>' +
@@ -210,19 +223,48 @@
             : pct >= 50 ? 'مقبول، بس محتاج تراجع المحاضرة تاني.'
             : 'راجع المحاضرة والملف تاني، وبعدين حل الامتحان من أول وجديد.';
           var res = $('#examResult');
+          var passed = pct >= passMark;
+          var lecHref = ex.lecture ? ('lecture.html?id=' + encodeURIComponent(ex.lecture)) : '';
           res.innerHTML = '<div class="result ' + (pct >= 75 ? 'good' : pct >= 50 ? 'mid' : 'low') + '">' +
             '<span class="en">Your score</span>' +
             '<div class="score">' + correct + '<span>/' + total + '</span></div>' +
             '<div class="pct">' + pct + '%</div>' +
+            '<p class="rpass ' + (passed ? 'ok' : 'no') + '">' +
+              (passed
+                ? (ICON.check + ' عدّيت — النجاح من <bdi>' + passMark + '%</bdi>' + (lecHref ? ' والمحاضرة اتفتحت.' : '.'))
+                : (ICON.x + ' لسه محتاج <bdi>' + passMark + '%</bdi>' + (lecHref ? ' عشان تفتح المحاضرة.' : '') + ' جرّب تاني.')) +
+            '</p>' +
             '<p class="rmsg">' + esc(msg) + '</p>' +
-            '<div class="racts"><button class="btn btn-ghost" type="button" id="examAgain">حل تاني</button>' +
-            '<a class="chip solid" href="' + gPage + '">امتحانات الصف</a></div>' +
+            '<p class="rsaved" id="examSaved"></p>' +
+            '<div class="racts">' +
+            (passed && lecHref ? '<a class="chip solid" href="' + lecHref + '">افتح المحاضرة</a>' : '') +
+            '<button class="btn btn-ghost" type="button" id="examAgain">حل تاني</button>' +
+            '<a class="chip" href="' + gPage + '">امتحانات الصف</a></div>' +
             '</div>';
           bar.parentNode.removeChild(bar);
           document.body.classList.remove('has-bar');
           res.scrollIntoView({ behavior: 'smooth', block: 'start' });
           var again = $('#examAgain');
           if (again) again.addEventListener('click', function () { location.reload(); });
+
+          var saved = $('#examSaved');
+          if (window.AH && AH.recordExam && AH.enabled && AH.enabled() && AH.isApproved() && !AH.isAdmin()) {
+            if (saved) { saved.className = 'rsaved'; saved.textContent = 'بنسجل درجتك…'; }
+            AH.recordExam({
+              examId: ex.id, examTitle: ex.title || '', correct: correct, total: total, startedAt: startedAt
+            }).then(function () {
+              if (saved) { saved.className = 'rsaved ok'; saved.textContent = 'درجتك اتسجلت عند المستر.'; }
+            }).catch(function (e) {
+              if (saved) {
+                saved.className = 'rsaved warn';
+                saved.textContent = (e && e.code === 'permission-denied')
+                  ? 'مش قادر أسجل الدرجة — حسابك مش متوافق عليه.'
+                  : 'مش قادر أسجل الدرجة — اتأكد من النت وجرّب تاني.';
+              }
+            });
+          } else if (saved) {
+            saved.style.display = 'none';
+          }
         }
 
         updateProg();

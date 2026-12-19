@@ -1,0 +1,115 @@
+rules_version = '2';
+
+/* ==========================================================================
+   قواعد أمان Firestore — منصة م. عادل حسام
+   ==========================================================================
+   المستر: من Firebase Console ← Firestore Database ← Rules
+   امسح اللي موجود، الزق الملف ده كله، وبعدين Publish.
+
+   عدّل السطرين اللي تحت بس (ADMIN_EMAIL و MAX_VIEWS)، وبس.
+   ========================================================================== */
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    /* ✏️ اكتب إيميلك هنا — نفس اللي في firebase-config.js */
+    function adminEmail() { return 'PASTE_YOUR_EMAIL'; }
+
+    /* ✏️ نفس maxViews اللي في firebase-config.js */
+    function maxViews() { return 3; }
+
+    function signedIn() {
+      return request.auth != null;
+    }
+    function isAdmin() {
+      return signedIn() && request.auth.token.email == adminEmail();
+    }
+    function isSelf(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+    function myData() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+    function isApproved() {
+      return signedIn() && (
+        isAdmin() ||
+        (exists(/databases/$(database)/documents/users/$(request.auth.uid))
+          && myData().status == 'approved')
+      );
+    }
+
+    /* ---------------- ملف الطالب ---------------- */
+    match /users/{uid} {
+      /* الطالب يشوف ملفه بس. المستر يشوف الكل. */
+      allow read: if isSelf(uid) || isAdmin();
+
+      /* التسجيل: الطالب بيعمل ملفه بنفسه وحالته pending.
+         المستر بس اللي بيتعمل ملفه approved من الأول. */
+      allow create: if isSelf(uid)
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.name is string
+        && request.resource.data.name.size() >= 1
+        && request.resource.data.name.size() <= 80
+        && request.resource.data.status == (isAdmin() ? 'approved' : 'pending')
+        && request.resource.data.createdAt is timestamp;
+
+      /* الطالب يعدّل اسمه بس. الموافقة والرفض للمستر بس. */
+      allow update: if isAdmin()
+        || (isSelf(uid)
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'lastSeenAt']));
+
+      allow delete: if false;
+    }
+
+    /* ---------------- مشاهدات كل جزء ---------------- */
+    match /users/{uid}/views/{key} {
+      allow read: if isSelf(uid) || isAdmin();
+
+      /* أول مشاهدة: العدّ بيبدأ من 1 */
+      allow create: if isSelf(uid) && isApproved()
+        && request.resource.data.lectureId is string
+        && request.resource.data.part is int
+        && request.resource.data.lectureTitle is string
+        && request.resource.data.partTitle is string
+        && request.resource.data.count == 1
+        && request.resource.data.firstAt is timestamp
+        && request.resource.data.lastAt is timestamp;
+
+      /* المشاهدات اللي بعدها: +1 بالظبط، ومش أكتر من الحد */
+      allow update: if isSelf(uid) && isApproved()
+        && request.resource.data.count == resource.data.count + 1
+        && request.resource.data.count <= maxViews()
+        && request.resource.data.lectureId == resource.data.lectureId
+        && request.resource.data.part == resource.data.part;
+
+      allow delete: if false;
+    }
+
+    /* ---------------- نتيجة الامتحان ---------------- */
+    match /users/{uid}/results/{resultId} {
+      allow read: if isSelf(uid) || isAdmin();
+
+      /* الطالب بيسجّل محاولته بنفسه: الدرجة والوقت.
+         مفيش تعديل ولا مسح — كل محاولة بتفضل زي ما هي. */
+      allow create: if isSelf(uid) && isApproved()
+        && request.resource.data.examId is string
+        && request.resource.data.examTitle is string
+        && request.resource.data.correct is int
+        && request.resource.data.total is int
+        && request.resource.data.total >= 1
+        && request.resource.data.correct >= 0
+        && request.resource.data.correct <= request.resource.data.total
+        && request.resource.data.startedAt is timestamp
+        && request.resource.data.finishedAt is timestamp
+        && request.resource.data.finishedAt >= request.resource.data.startedAt;
+
+      allow update, delete: if false;
+    }
+
+    /* ---------------- لينكات الحصص (مش في الريبو العام) ---------------- */
+    match /lectures/{lectureId} {
+      /* الطالب المتوافق عليه بس هو اللي يقدر يقرأ لينكات الفيديو */
+      allow read: if isApproved();
+      allow write: if isAdmin();
+    }
+  }
+}

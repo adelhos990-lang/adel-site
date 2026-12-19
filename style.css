@@ -380,3 +380,84 @@ body.has-bar{padding-bottom:92px}
 .social:hover{color:var(--teal-d);border-color:rgba(15,157,138,.5);background:var(--mint)}
 .social svg{width:16px;height:16px}
 @media(max-width:560px){.social{width:30px;height:30px}.social svg{width:15px;height:15px}}
+
+/* ==========================================================================
+   الحسابات والقفل — اتضافوا مع تحديث الحسابات
+   ========================================================================== */
+.authbtn{display:inline-flex;align-items:center;gap:7px;padding:8px 11px;border-radius:999px;font-size:12px;font-weight:700;
+  color:#2E5A54;background:#F1FAF7;border:1px solid var(--line);transition:.18s;max-width:160px}
+.authbtn svg{width:15px;height:15px;flex:0 0 auto}
+.authbtn b{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:9ch}
+.authbtn:hover{background:var(--mint);color:#0B7A6B}
+.authbtn.on{background:linear-gradient(135deg,#12A894,#0B7A6B);color:#fff;border-color:transparent;box-shadow:0 10px 20px -14px rgba(15,157,138,.9)}
+@media(max-width:600px){.authbtn b{display:none}.authbtn{padding:8px 9px}}
+
+.gate-card{max-width:470px;margin:6px auto;padding:26px 20px 22px;border-radius:24px;background:var(--surface);
+  box-shadow:var(--shadow);text-align:center}
+.gate-ico{width:56px;height:56px;margin:0 auto 12px;border-radius:18px;display:grid;place-items:center;background:var(--mint);color:var(--teal)}
+.gate-ico svg{width:26px;height:26px}
+.gate-ico.wait{background:#FFF3D6;color:#B47A00}
+.gate-ico.bad{background:#FFEDE7;color:#C0432A}
+.gate-card h2{font-family:var(--font-dis);font-size:19px;margin:0 0 6px;color:#123B36;line-height:1.4}
+.gate-sub{margin:0;color:var(--muted);font-size:13px;line-height:1.85}
+.gate-sub b{color:#123B36}
+.gate-tabs{display:flex;gap:4px;justify-content:center;margin:16px 0 2px;background:#F1FAF7;padding:4px;border-radius:999px}
+.gate-tabs button{border:0;background:none;font-family:inherit;font-size:13px;font-weight:700;color:var(--muted);
+  padding:8px 18px;border-radius:999px;cursor:pointer;transition:.18s}
+.gate-tabs button.on{background:#fff;color:#0B7A6B;box-shadow:0 6px 14px -10px rgba(17,71,63,.6)}
+.gate-form{display:grid;gap:2px;text-align:start;margin-top:12px}
+.gate-form label{font-size:12px;font-weight:600;color:var(--muted);margin-top:9px}
+.gate-form input{width:100%;padding:12px 14px;border-radius:14px;border:1px solid var(--line-2);background:#fff;
+  font-family:inherit;font-size:14px;color:var(--text);outline:none;transition:.18s}
+.gate-form input:focus{border-color:rgba(15,157,138,.55);box-shadow:0 0 0 3px rgba(15,157,138,.12)}
+.gate-form .btn{margin-top:16px;width:100%}
+.gate-err{margin-top:10px;padding:9px 12px;border-radius:12px;background:#FFF0EB;border:1px solid rgba(242,96,58,.4);
+  color:#9C3620;font-size:12.5px;text-align:start;line-height:1.7}
+.gate-note{margin:12px 0 0;font-size:11.5px;color:var(--muted-2);line-height:1.7}
+.gate-meta{margin-top:12px;font-size:12px;color:var(--muted-2);font-family:var(--font-en);direction:ltr;word-break:break-all}
+.gate-actions{display:flex;gap:8px;justify-content:center;margin-top:16px;flex-wrap:wrap}
+.gate-actions .btn{width:auto}
+.gate-out{margin-top:14px;border:0;background:none;font-family:inherit;font-size:12px;color:var(--muted-2);text-decoration:underline;cursor:pointer}
+.gate-spin{width:34px;height:34px;margin:6px auto 14px;border-radius:50%;border:3px solid rgba(15,157,138,.2);
+  border-top-color:var(--teal);animation:ahspin .8s linear infinite}
+@keyframes ahspin{to{transform:rotate(360deg)}}
+.gate-card code{font-family:var(--font-en);font-size:11.5px;background:#F1FAF7;padding:2px 6px;border-radius:6px}
+
+.parts-note{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
+  margin:0 0 12px;padding:9px 13px;border-radius:14px;background:var(--mint);color:#2E5A54;font-size:11.5px;font-weight:600}
+.parts-note.admin{background:#FFF3D6;color:#8A5A00}
+.pn-prog{font-family:var(--font-en);font-size:11px;color:var(--teal-d)}
+.part-lock{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;
+  width:100%;aspect-ratio:16/9;min-height:172px;border-radius:18px;border:1.5px dashed rgba(17,71,63,.22);
+  background:rgba(243,251,248,.75);text-align:center;padding:16px}
+.part-lock .lk{width:46px;height:46px;border-radius:15px;display:grid;place-items:center;background:#fff;color:var(--muted-2);
+  box-shadow:0 10px 22px -16px rgba(17,71,63,.7)}
+.part-lock .lk svg{width:22px;height:22px}
+.part-lock b{font-family:var(--font-dis);font-size:14.5px;color:#123B36}
+.part-lock p{margin:0;font-size:12px;color:var(--muted);max-width:34ch;line-height:1.7}
+.part-lock.out{border-style:solid;border-color:rgba(242,96,58,.35);background:#FFF6F2}
+.part-lock.out .lk{color:#C0432A}
+.part-lock .chip{margin-top:6px;padding:7px 14px;font-size:12px}
+.part-note{margin:6px 2px 0;font-size:11.5px;color:var(--muted-2)}
+.vbadge{position:absolute;inset-inline-start:10px;top:10px;z-index:3;display:inline-flex;align-items:center;gap:5px;
+  padding:5px 9px;border-radius:999px;background:rgba(6,45,39,.74);color:#fff;font-size:10.5px;font-weight:600;
+  -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.vbadge svg{width:12px;height:12px}
+.watch-bar{position:relative;height:30px;margin-top:8px;border-radius:999px;background:rgba(17,71,63,.08);overflow:hidden;display:flex;align-items:center}
+.watch-bar i{position:absolute;inset-inline-start:0;top:0;bottom:0;width:0;background:linear-gradient(90deg,#12A894,#0B7A6B);
+  transition:width .4s linear;opacity:.32}
+.watch-bar span{position:relative;z-index:1;width:100%;text-align:center;font-size:11px;font-weight:600;color:#2E5A54}
+.watch-msg{margin-top:8px;padding:10px 13px;border-radius:13px;font-size:12px;line-height:1.85;background:var(--mint);color:#0B6B4E}
+.watch-msg.warn{background:#FFF6F2;color:#9C3620}
+.watch-msg b{font-weight:700}
+.watch-msg .chip{margin-inline-start:8px;padding:6px 12px;font-size:11.5px}
+.rsaved{margin:10px 0 0;font-size:12px;color:var(--muted-2);min-height:1em}
+.rsaved.ok{color:#0B7A5A}
+.rsaved.warn{color:#B8412A}
+.exam-gate-note{margin:0 0 14px;padding:12px 15px;border-radius:16px;background:#FFF3D6;border:1px solid rgba(242,200,121,.75);
+  color:#8A5A00;font-size:12.5px;line-height:1.8}
+.exam-gate-note b{font-weight:700}
+.rpass{margin:10px 0 0;font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap}
+.rpass svg{width:16px;height:16px}
+.rpass.ok{color:#0B7A5A}
+.rpass.no{color:#B8412A}

@@ -56,6 +56,7 @@
     <div class="tabs">
       <button type="button" data-tab="lec" class="on">المحاضرات</button>
       <button type="button" data-tab="exam">الامتحانات</button>
+      <button type="button" data-tab="students">الطلاب <span class="tabbadge" id="pendBadge" hidden>0</span></button>
       <button type="button" data-tab="settings">بيانات الموقع</button>
     </div>
 
@@ -122,6 +123,16 @@
             <div>
               <label for="eDesc">وصف قصير (اختياري)</label>
               <input id="eDesc" type="text" placeholder="١٠ أسئلة اختيار من متعدد">
+            </div>
+          </div>
+
+          <div class="row two">
+            <div>
+              <label for="ePass">درجة النجاح (%)</label>
+              <input id="ePass" type="number" min="0" max="100" step="5" value="50">
+            </div>
+            <div>
+              <p class="note" style="margin-top:24px">الطالب لازم يجيب النسبة دي عشان محاضرة الامتحان تفتح. 50% = نص الدرجة.</p>
             </div>
           </div>
 
@@ -207,11 +218,60 @@
       </div>
     </div>
 
+    <div data-panel="students" class="hidden">
+      <div class="card" id="stSignin">
+        <h2>دخول المستر</h2>
+        <p class="hint">الحسابات والموافقات والدرجات كلها على Firebase. سجّل دخولك بإيميلك إنت — مرة واحدة على الجهاز ده.</p>
+        <form id="stForm">
+          <label for="stEmail">إيميلك</label>
+          <input id="stEmail" type="email" autocomplete="username" placeholder="you@example.com">
+          <label for="stPass">الباسورد</label>
+          <input id="stPass" type="password" autocomplete="current-password" placeholder="••••••••">
+          <p class="note" id="stSigninNote"></p>
+          <div class="actions">
+            <button class="btn btn-gold" id="stGo" type="submit">دخول</button>
+            <button class="btn btn-ghost" id="stOutTop" type="button" hidden>خروج</button>
+          </div>
+        </form>
+      </div>
+
+      <div id="stApp" class="hidden">
+        <div class="card">
+          <h2>طلبات التسجيل <span class="badge" id="stPendCount">0</span></h2>
+          <p class="hint">أي طالب بيعمل حساب بيقف هنا لحد ما توافق. قبل الموافقة مش بيشوف أي حصة خالص.</p>
+          <div id="stPending"><p class="note">بجيب الطلبات…</p></div>
+        </div>
+
+        <div class="card">
+          <h2>الطلاب</h2>
+          <p class="hint">دوس على أي طالب تشوف: المحاضرات اللي فتحها، عدد المشاهدات لكل جزء، ودرجات الامتحانات بأوقاتها.</p>
+          <div class="actions" style="margin:0 0 14px">
+            <button class="btn btn-ghost btn-sm" id="stReload" type="button">تحديث</button>
+            <button class="btn btn-ghost btn-sm" id="stAll" type="button">اعرض بيانات كل الطلاب</button>
+          </div>
+          <div id="stList"><p class="note">بجيب الطلاب…</p></div>
+        </div>
+
+        <div class="card">
+          <h2>تأمين لينكات الحصص</h2>
+          <p class="hint">لينكات اليوتيوب بتتخزن في Firestore بدل الريبو العام، عشان محدش يوصلها من غير حساب متوافق عليه.</p>
+          <p class="note" id="stSecure">…</p>
+          <div class="actions">
+            <button class="btn btn-ghost btn-sm" id="stSecureGo" type="button">انقل اللينكات للفايربيز</button>
+          </div>
+        </div>
+
+        <p class="note" id="stWho" style="padding-bottom:30px"></p>
+      </div>
+    </div>
+
     <p class="note" style="padding-bottom:30px">بعد أي حفظ، الموقع بياخد من 30 لـ 60 ثانية لحد ما التعديل يظهر للطلبة. اعمل تحديث للصفحة بعدها.</p>
   </div>
 </div>
 
 <div class="toast" id="toast"></div>
+<script src="firebase-config.js?v=17"></script>
+<script src="auth.js?v=17"></script>
 <script src="admin.js"></script>
 </body>
 </html>
