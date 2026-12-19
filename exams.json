@@ -1,25 +1,3 @@
 {
-  "exams": [
-    {
-      "id": "exam-1797720723142",
-      "title": "امتحان U1 P1&2",
-      "desc": "20 سؤال اختيار من متعدد",
-      "lecture": "lec-1797670977185",
-      "grade": "three",
-      "pass": 50,
-      "questions": [
-        {
-          "q": "I ...... the kitchen all morning and mum says it's still dirty.",
-          "options": [
-            "change",
-            "alter",
-            "period",
-            "promotion"
-          ],
-          "answer": 2,
-          "why": ""
-        }
-      ]
-    }
-  ]
+  "exams": []
 }
