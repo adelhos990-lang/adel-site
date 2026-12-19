@@ -4,19 +4,10 @@
       "id": "lec-1797670977185",
       "title": "Lec.3 U2 P1",
       "desc": "الحصة الاونلاين اللي المفروض كنا ناخدها الخميس وهينزلكم امتحان اونلاين باذن الله",
-      "videos": [
-        {
-          "title": "Lec.3 U2 P1 (Explanation)",
-          "url": "https://youtu.be/9rVEZa2L2AI?si=U9iZ4ouA38jIcTwi"
-        },
-        {
-          "title": "Lec.3 U2 P1 (Questions)",
-          "url": "https://youtu.be/R-zVteI4gTs?si=L3T8qun6hKWLEhoK"
-        }
-      ],
-      "video": "https://youtu.be/9rVEZa2L2AI?si=U9iZ4ouA38jIcTwi",
+      "video": "",
       "date": "2026-12-19",
-      "grade": "three"
+      "grade": "three",
+      "parts": 2
     }
   ]
 }
