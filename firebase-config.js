@@ -10,17 +10,17 @@
 window.AH_CONFIG = {
 
   firebase: {
-    apiKey: "PASTE_API_KEY",
-    authDomain: "PASTE_PROJECT.firebaseapp.com",
-    projectId: "PASTE_PROJECT_ID",
-    storageBucket: "PASTE_PROJECT.appspot.com",
-    messagingSenderId: "PASTE_SENDER_ID",
-    appId: "PASTE_APP_ID"
+    apiKey: "AIzaSyCPEJO40XpoA2_2y72W7TNIZ35l0Cq1R4k",
+  authDomain: "adel-platform.firebaseapp.com",
+  projectId: "adel-platform",
+  storageBucket: "adel-platform.firebasestorage.app",
+  messagingSenderId: "548151503244",
+  appId: "1:548151503244:web:056f0b0688f34b10320ea9"
   },
 
   /* إيميلك إنت — هو الأدمن الوحيد.
      نفس الإيميل لازم يتكتب كمان في firestore.rules (سطر ADMIN_EMAIL). */
-  adminEmail: "PASTE_YOUR_EMAIL",
+  adminEmail: "adelhos2030@gmail.com",
 
   /* المشاهدة بتتحسب بعد كام ثانية تشغيل فعلي. 180 = 3 دقايق. */
   viewSeconds: 180,
