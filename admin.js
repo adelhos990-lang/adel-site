@@ -3,7 +3,7 @@
   var KEY = 'ah-admin-cfg-v1';
   var API = 'https://api.github.com';
   var CFG = null;
-  var state = { lectures: [], site: null, editing: null, exams: [], editingExam: null, qs: [] };
+  var state = { lectures: [], site: null, editing: null, exams: [], editingExam: null, qs: [], codes: [], codesFor: null };
 
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
@@ -230,14 +230,16 @@
       return;
     }
     box.innerHTML = state.lectures.map(function (l, i) {
-      var hasPdf = !!l.pdf, nparts = partsOfLec(l).length;
+      var hasPdf = !!l.pdf, nparts = partsOfLec(l).length || (+l.parts || 0);
+      var isCode = String(l.access || '') === 'code';
       return '<div class="item"><div class="n">' + (i + 1 < 10 ? '0' : '') + (i + 1) + '</div>' +
-        '<div class="t"><b>' + esc(l.title || 'بدون عنوان') + '</b><span>' +
+        '<div class="t"><b>' + esc(l.title || 'بدون عنوان') + (isCode ? ' <em class="badge wait">بالكود</em>' : '') + '</b><span>' +
         GRADE_LABEL[gradeOf(l)] + ' · ' + (l.date ? esc(arDate(l.date)) : 'بدون تاريخ') +
         (nparts ? (nparts > 1 ? ' · ' + nparts + ' أجزاء ✓' : ' · حصة ✓') : ' · مفيش لينك حصة') +
         (hasPdf ? ' · PDF ✓' : ' · مفيش PDF') + '</span></div>' +
         '<div class="ops">' +
         '<a class="btn btn-ghost btn-sm" href="lecture.html?id=' + encodeURIComponent(l.id || '') + '" target="_blank" rel="noopener">معاينة</a>' +
+        '<button class="btn btn-ghost btn-sm" data-codes="' + i + '">الأكواد</button>' +
         '<button class="btn btn-ghost btn-sm" data-edit="' + i + '">تعديل</button>' +
         '<button class="btn btn-danger btn-sm" data-del="' + i + '">حذف</button></div></div>';
     }).join('');
@@ -247,6 +249,9 @@
     $$('[data-del]', box).forEach(function (b) {
       b.addEventListener('click', function () { delLecture(+b.getAttribute('data-del')); });
     });
+    $$('[data-codes]', box).forEach(function (b) {
+      b.addEventListener('click', function () { openCodes(state.lectures[+b.getAttribute('data-codes')]); });
+    });
   }
   function resetForm() {
     state.editing = null;
@@ -254,6 +259,7 @@
     renderParts([{ title: '', url: '' }]);
     $('#pDate').value = todayISO();
     $('#pGrade').value = 'three';
+    $('#pAccess').value = 'open';
     $('#formTitle').textContent = 'إضافة محاضرة جديدة';
     $('#pCancel').classList.add('hidden');
     $('#pSave').textContent = 'حفظ المحاضرة';
@@ -266,11 +272,21 @@
     renderParts(partsOfLec(l));
     $('#pDate').value = l.date || todayISO();
     $('#pGrade').value = gradeOf(l);
+    $('#pAccess').value = String(l.access || '') === 'code' ? 'code' : 'open';
     $('#pFile').value = '';
     $('#formTitle').textContent = 'تعديل: ' + (l.title || 'محاضرة');
     $('#pCancel').classList.remove('hidden');
     $('#pSave').textContent = 'حفظ التعديل';
     window.scrollTo({ top: 0, behavior: 'smooth' });
+    /* اللينكات بقت في الفايربيز — بنجيبها قبل ما تحفظ عشان ما يتمسحوش */
+    if (window.AH && AH.enabled && AH.enabled() && AH.isAdmin()) {
+      AH.getLectureMedia(l.id).then(function (m) {
+        if (!m || state.editing !== i) return;
+        var vs = (m.videos && m.videos.length) ? m.videos : (m.video ? [{ title: '', url: m.video }] : []);
+        if (vs.length) renderParts(vs);
+        if (m.access === 'code' || m.access === 'open') $('#pAccess').value = m.access;
+      }).catch(function () {});
+    }
   }
   function delLecture(i) {
     var l = state.lectures[i];
@@ -296,6 +312,14 @@
           toast('لينك الجزء ' + (pi + 1) + ' لازم يبدأ بـ https://', 'err'); return;
         }
       }
+      var access = $('#pAccess').value === 'code' ? 'code' : 'open';
+      var canMedia = !!(window.AH && AH.saveLectureMedia && AH.enabled && AH.enabled() && AH.isAdmin());
+      var hadMedia = idx != null && (String((arr[idx] || {}).access || '') === 'code' || (+((arr[idx] || {}).parts) || 0) > 0);
+      if ((access === 'code' || hadMedia) && !canMedia) {
+        toast('لازم تكون داخل بحسابك في تاب «الطلاب» الأول — لينكات الحصة بتتخزن في الفايربيز، من غير كده مش هينفع أحفظ التعديل ده.', 'err');
+        return;
+      }
+
       var fileInput = $('#pFile'), file = fileInput.files && fileInput.files[0];
       var btn = $('#pSave'), idx = state.editing, arr = state.lectures.slice();
       var item = idx != null ? Object.assign({}, arr[idx]) : { id: 'lec-' + Date.now() };
@@ -313,11 +337,12 @@
       }
       item.date = $('#pDate').value || todayISO();
       item.grade = $('#pGrade').value === 'two' ? 'two' : 'three';
+      item.access = access;
 
       /* اللينكات بتتحفظ في Firestore (مش في الريبو العام) لما المستر يكون داخل */
       var media = null;
-      if (window.AH && AH.saveLectureMedia && AH.enabled && AH.enabled() && AH.isAdmin()) {
-        media = { videos: parts, video: parts.length ? parts[0].url : '' };
+      if (canMedia) {
+        media = { videos: parts, video: parts.length ? parts[0].url : '', access: access };
         item.parts = parts.length;
         delete item.videos;
         item.video = '';
@@ -354,7 +379,12 @@
       }
       chain.then(function () {
         if (!media) return;
-        return AH.saveLectureMedia(item.id, media).catch(function () {
+        return AH.saveLectureMedia(item.id, media).catch(function (e) {
+          /* حصة بالأكواد: مينفعش اللينكات ترجع للملف العام */
+          if (access === 'code') {
+            toast('مش قادر أحفظ لينكات الحصة في الفايربيز، والحصة بالأكواد مينفعش لينكاتها تبقى في الملف العام. جرّب تاني.', 'err');
+            throw e;
+          }
           /* لو الفايربيز رفض، نرجّع اللينكات للملف العادي عشان المحاضرة متضيعش */
           if (parts.length) { item.videos = parts; item.video = parts[0].url; }
           toast('مش قادر أحفظ اللينكات في الفايربيز — اتحفظت في الملف العادي.', 'err');
@@ -375,6 +405,153 @@
         btn.disabled = false;
         btn.textContent = state.editing != null ? 'حفظ التعديل' : 'حفظ المحاضرة';
       });
+    });
+  }
+
+  /* ---------- أكواد الحصص ---------- */
+  function copyText(txt) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      return navigator.clipboard.writeText(txt).catch(function () { fallbackCopy(txt); });
+    }
+    fallbackCopy(txt);
+    return Promise.resolve();
+  }
+  function fallbackCopy(txt) {
+    var ta = document.createElement('textarea');
+    ta.value = txt;
+    ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand('copy'); } catch (e) {}
+    document.body.removeChild(ta);
+  }
+
+  function codesReady() {
+    return !!(window.AH && AH.enabled && AH.enabled() && AH.isAdmin());
+  }
+
+  function openCodes(lecture) {
+    var card = $('#codesCard');
+    if (!card || !lecture) return;
+    state.codesFor = lecture;
+    state.codes = [];
+    $('#codesTitle').textContent = lecture.title || 'محاضرة';
+    $('#cNote').value = '';
+    $('#cShared').value = '';
+    card.classList.remove('hidden');
+    $('#codesList').innerHTML = '<p class="note">بجيب الأكواد…</p>';
+    loadCodes();
+    card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  function loadCodes() {
+    var l = state.codesFor;
+    if (!l) return;
+    if (!codesReady()) {
+      $('#codesList').innerHTML = '<p class="note err">الأكواد محتاجة تكون داخل بحسابك في تاب «الطلاب» فوق.</p>';
+      return;
+    }
+    AH.listCodes(l.id).then(function (list) {
+      state.codes = list;
+      renderCodes();
+    }).catch(function (e) {
+      $('#codesList').innerHTML = '<p class="note err">مش قادر أقرأ الأكواد. ' +
+        esc((e && e.message) || 'اتأكد إن قواعد الفايربيز اتنشرت.') + '</p>';
+    });
+  }
+
+  function codeStatus(c) {
+    if (c.revoked) return { cls: 'bad', txt: 'ملغي', extra: '' };
+    if (c.usedBy) {
+      return { cls: 'ok', txt: 'اتستخدم', extra: (c.usedByName ? ' — ' + c.usedByName : '') + (c.usedAt ? ' · ' + AH.fmtDay(c.usedAt) : '') };
+    }
+    if (c.shared) return { cls: 'wait', txt: 'مشترك', extra: ' — مفتوح لأي طالب يدخله' };
+    return { cls: 'wait', txt: 'متاح', extra: '' };
+  }
+
+  function codeMessage(c) {
+    var t = (state.codesFor && state.codesFor.title) || 'الحصة';
+    return 'السلام عليكم' + (c.note ? ' ' + c.note : '') + '،\n' +
+      'كود حصة «' + t + '»: ' + AH.prettyCode(c.id) + '\n' +
+      'افتح المنصة، ادخل الحصة، واكتب الكود. الكود ده ليك انت لوحدك وبيشتغل مرة واحدة بس.';
+  }
+
+  function renderCodes() {
+    var box = $('#codesList');
+    if (!box) return;
+    var list = state.codes || [];
+    if (!list.length) {
+      box.innerHTML = '<p class="note">مفيش أكواد للحصة دي لسه. دوس «اعمل كود جديد».';
+      return;
+    }
+    box.innerHTML = list.map(function (c) {
+      var st = codeStatus(c);
+      return '<div class="item code-item" data-code="' + esc(c.id) + '">' +
+        '<div class="n key">' + (c.revoked ? '×' : (c.usedBy ? '✓' : '🔑')) + '</div>' +
+        '<div class="t"><b class="code-txt">' + esc(AH.prettyCode(c.id)) + '</b>' +
+        '<span>' + (c.note ? 'لمين: ' + esc(c.note) + ' · ' : '') +
+        '<em class="badge ' + st.cls + '">' + esc(st.txt) + '</em>' + esc(st.extra) + '</span></div>' +
+        '<div class="ops">' +
+        '<button class="btn btn-ghost btn-sm" type="button" data-ccopy="' + esc(c.id) + '">نسخ</button>' +
+        '<button class="btn btn-ghost btn-sm" type="button" data-cwa="' + esc(c.id) + '">واتساب</button>' +
+        (c.revoked ? '' : '<button class="btn btn-ghost btn-sm" type="button" data-crev="' + esc(c.id) + '">إلغاء</button>') +
+        '<button class="btn btn-danger btn-sm" type="button" data-cdel="' + esc(c.id) + '">حذف</button>' +
+        '</div></div>';
+    }).join('');
+
+    $$('[data-ccopy]', box).forEach(function (b) {
+      b.addEventListener('click', function () {
+        copyText(AH.prettyCode(b.getAttribute('data-ccopy'))).then(function () { toast('اتنسخ ✓'); });
+      });
+    });
+    $$('[data-cwa]', box).forEach(function (b) {
+      b.addEventListener('click', function () {
+        var id = b.getAttribute('data-cwa'), c = null;
+        (state.codes || []).forEach(function (x) { if (x.id === id) c = x; });
+        if (!c) return;
+        window.open('https://wa.me/?text=' + encodeURIComponent(codeMessage(c)), '_blank', 'noopener');
+      });
+    });
+    $$('[data-crev]', box).forEach(function (b) {
+      b.addEventListener('click', function () {
+        var id = b.getAttribute('data-crev');
+        if (!confirm('تلغي الكود ' + AH.prettyCode(id) + '؟ مش هيشتغل خلاص.')) return;
+        AH.revokeCode(id).then(loadCodes).catch(function (e) { toast((e && e.message) || 'فشل.', 'err'); });
+      });
+    });
+    $$('[data-cdel]', box).forEach(function (b) {
+      b.addEventListener('click', function () {
+        var id = b.getAttribute('data-cdel');
+        if (!confirm('تحذف الكود ' + AH.prettyCode(id) + ' خالص؟')) return;
+        AH.deleteCode(id).then(loadCodes).catch(function (e) { toast((e && e.message) || 'فشل.', 'err'); });
+      });
+    });
+  }
+
+  function wireCodes() {
+    var card = $('#codesCard');
+    if (!card || card.__wired) return;
+    card.__wired = true;
+    $('#cNew').addEventListener('click', function () {
+      var l = state.codesFor;
+      if (!l) return;
+      if (!codesReady()) { toast('سجّل دخول بحسابك في تاب «الطلاب» الأول.', 'err'); return; }
+      var btn = $('#cNew');
+      btn.disabled = true; btn.innerHTML = '<span class="spin"></span> بيعمل كود…';
+      AH.createCode(l, { note: $('#cNote').value.trim(), shared: $('#cShared').value === '1' })
+        .then(function (id) {
+          toast('الكود الجديد: ' + AH.prettyCode(id) + ' ✓');
+          $('#cNote').value = '';
+          return loadCodes();
+        }).catch(function (e) {
+          toast((e && e.message) || 'مش قادر أعمل كود.', 'err');
+        }).then(function () {
+          btn.disabled = false; btn.textContent = 'اعمل كود جديد';
+        });
+    });
+    $('#cClose').addEventListener('click', function () {
+      card.classList.add('hidden');
+      state.codesFor = null;
     });
   }
 
@@ -683,7 +860,7 @@
 
   function init() {
     loadCfg();
-    wireGate(); wireTabs(); wireForm(); wireSettings(); wireExamForm(); syncExamGrade();
+    wireGate(); wireTabs(); wireForm(); wireSettings(); wireExamForm(); syncExamGrade(); wireCodes();
     renderParts([{ title: '', url: '' }]);
     $('#pDate').value = todayISO();
     if (CFG) { showApp(); loadAll(); } else { showGate(); }
@@ -778,12 +955,12 @@
   }
 
   function summary(d) {
-    var v = (d.views || []).length, r = (d.results || []).length;
-    return v + ' جزء · ' + r + ' امتحان';
+    var v = (d.views || []).length, r = (d.results || []).length, u = (d.unlocks || []).length;
+    return v + ' جزء · ' + r + ' امتحان' + (u ? ' · ' + u + ' كود' : '');
   }
 
   function detailHTML(d) {
-    var v = d.views || [], r = d.results || [];
+    var v = d.views || [], r = d.results || [], u = d.unlocks || [];
     var vh = v.length ? v.map(function (x) {
       var t = (x.lectureTitle || x.lectureId || 'محاضرة');
       var pt = x.partTitle ? ' — ' + x.partTitle : ' — الجزء ' + ((+x.part || 0) + 1);
@@ -804,7 +981,13 @@
         (dur != null ? ' · ' + esc(AH.fmtMinutes(dur)) : '') +
         ' · ' + esc(AH.fmtDay(x.finishedAt)) + '</span></div>';
     }).join('') : '<p class="note">لسه محلش أي امتحان.</p>';
-    return '<div class="stu-sec"><h4>المشاهدات <span>' + v.length + '</span></h4>' + vh + '</div>' +
+    var uh = u.length ? u.map(function (x) {
+      return '<div class="stu-row"><span class="stu-k">' + esc(x.lectureTitle || x.lectureId || 'محاضرة') +
+        ' <span class="badge ok">فتحة ' + (+x.round || 1) + '</span></span>' +
+        '<span class="stu-v">كود <bdi>' + esc(AH.prettyCode(x.code || '')) + '</bdi> · ' + esc(AH.fmtWhen(x.at)) + '</span></div>';
+    }).join('') : '<p class="note">لسه مفتحش أي حصة بكود.</p>';
+    return '<div class="stu-sec"><h4>حصص فتحها بكود <span>' + u.length + '</span></h4>' + uh + '</div>' +
+      '<div class="stu-sec"><h4>المشاهدات <span>' + v.length + '</span></h4>' + vh + '</div>' +
       '<div class="stu-sec"><h4>الامتحانات <span>' + r.length + '</span></h4>' + rh + '</div>';
   }
 
@@ -907,7 +1090,7 @@
             : (l.video ? [{ title: '', url: l.video }] : []);
           if (!videos.length) { skip++; return; }
           if (note) note.textContent = 'بنقل: ' + (l.title || l.id) + '…';
-          return AH.saveLectureMedia(l.id, { videos: videos, video: l.video || '' }).then(function () {
+          return AH.saveLectureMedia(l.id, { videos: videos, video: l.video || '', access: l.access === 'code' ? 'code' : 'open' }).then(function () {
             moved++;
             l.parts = videos.length;
             delete l.videos;

@@ -15,7 +15,9 @@
     inbox: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h5l2 3h4l2-3h5"/><path d="M5 5h14l2 7v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-5z"/></svg>',
     chev: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg>',
     next: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>',
-    exam: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6a1 1 0 0 1 1 1v1H8V4a1 1 0 0 1 1-1z"/><path d="M8 5H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><path d="m9 13 2 2 4-4"/></svg>'
+    exam: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6a1 1 0 0 1 1 1v1H8V4a1 1 0 0 1 1-1z"/><path d="M8 5H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><path d="m9 13 2 2 4-4"/></svg>',
+    lock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="11" rx="2.5"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>',
+    key: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="4.5"/><path d="m11.5 11.5 8 8"/><path d="m16.5 16.5 2-2"/><path d="m19 19 2-2"/></svg>'
   };
   function loadJSON(path) {
     return fetch(path + '?v=' + Date.now(), { cache: 'no-store' }).then(function (r) {
@@ -40,6 +42,8 @@
   function pad(n) { return n < 10 ? '0' + n : String(n); }
   var GRADE_LABEL = { three: 'الثالث الثانوي', two: 'الثاني الثانوي' };
   function gradeOf(x) { return x && x.grade === 'two' ? 'two' : 'three'; }
+  /* وضع الحصة: مفتوحة للكل ولا محتاجة كود من المستر */
+  function accessOf(l) { return (l && String(l.access) === 'code') ? 'code' : 'open'; }
   function gradePage(g) { return g === 'two' ? 'secondary-two.html' : 'secondary-three.html'; }
 
   function videoInfo(url) {
@@ -124,14 +128,21 @@
     var grade = document.body.getAttribute('data-grade') || 'three';
     var search = $('#lecSearch');
     var items = [];
+    var unlocks = {};
     function card(l, i) {
       var parts = partsOf(l), hasPdf = /^[\w./-]+\.pdf$/i.test(String(l.pdf || ''));
       var nParts = partCount(l);
+      var coded = accessOf(l) === 'code';
+      var openNow = coded && unlocks[String(l.id || '')];
+      var accessTag = !coded ? ''
+        : (openNow ? '<span class="tag ok">' + ICON.check + ' مفتوحة ليك</span>'
+                   : '<span class="tag lock">' + ICON.lock + ' بالكود</span>');
       return '<a class="lec-card" href="lecture.html?id=' + encodeURIComponent(l.id || 'lec-' + (i + 1)) + '">' +
         '<span class="num">' + pad(i + 1) + '<small>LEC</small></span>' +
         '<span class="body"><h3>' + esc(l.title || ('Lec.' + (i + 1))) + '</h3>' +
         (l.desc ? '<p>' + esc(l.desc) + '</p>' : '') +
         '<span class="meta">' + (l.date ? '<span>' + esc(fmtDate(l.date)) + '</span>' : '') +
+        accessTag +
         (nParts ? '<span class="tag">' + ICON.play + ' ' + (nParts > 1 ? (nParts === 2 ? 'جزءان' : nParts + ' أجزاء') : 'حصة') + '</span>' : '') +
         (hasPdf ? '<span class="tag">' + ICON.pdf + ' PDF</span>' : '') + '</span></span>' +
         '<span class="chev">' + ICON.chev + '</span></a>';
@@ -154,7 +165,11 @@
     }
     loadJSON('lectures.json').then(function (d) {
       items = (d.lectures || []).filter(function (l) { return gradeOf(l) === grade; });
-      paint();
+      var coded = items.some(function (l) { return accessOf(l) === 'code'; });
+      var useAccounts = !!(window.AH && AH.enabled && AH.enabled());
+      if (!coded || !useAccounts) { paint(); return; }
+      AH.getUnlocks().then(function (m) { unlocks = m || {}; paint(); })
+        .catch(function () { paint(); });
     }).catch(function () {
       box.innerHTML = '<div class="empty"><h3>مش قادر أحمّل قائمة المحاضرات</h3><p>افتح الصفحة من لينك الموقع، مش من ملف على الجهاز.</p></div>';
     });
@@ -194,12 +209,112 @@
         return;
       }
       var l = all[i];
-      return lessonGate(l, isAdmin, useAccounts).then(function (ok) {
-        if (!ok) return;
-        return renderLecturePage(page, all, l, i, useAccounts, isAdmin);
+      /* حصة بالأكواد: مش هتفتح غير لما الطالب يدخل كود صح */
+      var needCode = useAccounts && !isAdmin && accessOf(l) === 'code';
+      var round = 1;
+      var openP;
+      if (!useAccounts) {
+        openP = Promise.resolve(true);
+      } else {
+        openP = AH.getUnlock(l.id).then(function (un) {
+          round = un ? (+un.round || 1) : 1;
+          if (un || !needCode) return true;
+          renderCodeGate(page, all, l);
+          return false;
+        });
+      }
+      return openP.then(function (open) {
+        if (!open) return;
+        return lessonGate(l, isAdmin, useAccounts).then(function (ok) {
+          if (!ok) return;
+          return renderLecturePage(page, all, l, i, useAccounts, isAdmin, round);
+        });
       });
     }).catch(function () {
       page.innerHTML = '<div class="empty"><h3>\u0645\u0634 \u0642\u0627\u062f\u0631 \u0623\u062d\u0645\u0651\u0644 \u0627\u0644\u0645\u062d\u0627\u0636\u0631\u0629</h3><p>\u062c\u0631\u0651\u0628 \u062a\u062d\u062f\u064a\u062b \u0627\u0644\u0635\u0641\u062d\u0629.</p></div>';
+    });
+  }
+
+  /* ------------------------------------------------------- حصة بالأكواد */
+  function codeMsg(e) {
+    var r = e && e.reason;
+    if (r === 'wrong') return 'الكود ده مش موجود. راجع الكود مع المستر.';
+    if (r === 'used') return 'الكود ده اتستخدم قبل كده على حساب تاني. كلّم المستر يطلعلك واحد جديد.';
+    if (r === 'revoked') return 'الكود ده ملغي. كلّم المستر.';
+    if (r === 'other') return 'الكود ده لحصة تانية، مش الحصة دي.';
+    if (r === 'short') return 'الكود ناقص. اكتبه كامل زي ما المستر بعته.';
+    if (r === 'signedout') return 'سجّل دخول الأول.';
+    if (r === 'denied') return 'مش قادر أفتح الحصة. اتأكد إن حسابك متوافق عليه من المستر.';
+    if (r === 'offline') return 'النت واقع. جرّب تاني.';
+    return 'حصلت مشكلة، جرّب تاني.';
+  }
+
+  function renderCodeGate(page, all, l) {
+    var lg = gradeOf(l);
+    var items = all.filter(function (x) { return gradeOf(x) === lg; });
+    var idx = items.indexOf(l);
+    document.title = (l.title || 'محاضرة') + ' | م. عادل حسام';
+    page.innerHTML =
+      '<div class="crumbs"><a href="index.html">الرئيسية</a><span>/</span>' +
+      '<a href="' + gradePage(lg) + '">' + GRADE_LABEL[lg] + '</a><span>/</span>' +
+      '<span style="opacity:1;color:var(--muted)">' + esc(l.title || 'محاضرة') + '</span></div>' +
+      '<div class="lec-head"><span class="num big">' + pad(idx + 1) + '<small>LEC</small></span>' +
+      '<div><h1>' + esc(l.title || ('Lec.' + (idx + 1))) + '</h1>' +
+      (l.desc ? '<p class="lead">' + esc(l.desc) + '</p>' : '') +
+      (l.date ? '<div class="meta"><span>' + esc(fmtDate(l.date)) + '</span></div>' : '') +
+      '</div></div>' +
+      '<div class="gate-card code-gate">' +
+      '<div class="gate-ico">' + ICON.lock + '</div>' +
+      '<h2>الحصة دي بالكود</h2>' +
+      '<p class="gate-sub">الحصة دي مش مفتوحة للكل. كلّم المستر وهو هيديك كود، واكتبه هنا وتفتح على طول.</p>' +
+      '<form class="gate-form" data-code-form novalidate>' +
+      '<label for="codeInput">الكود</label>' +
+      '<input id="codeInput" class="code-input" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD-2345">' +
+      '<div class="gate-err" data-code-err hidden></div>' +
+      '<button class="btn btn-gold" type="submit" data-code-go>افتح الحصة</button>' +
+      '</form>' +
+      '<p class="gate-note">الكود لطالب واحد، وبيشتغل مرة واحدة بس.</p>' +
+      '<div class="gate-actions"><a class="btn btn-ghost" href="#" data-code-wa>' + ICON.key + ' اطلب كود من المستر</a></div>' +
+      '</div>';
+
+    var wa = page.querySelector('[data-code-wa]');
+    if (wa) {
+      var num = '201283858059';
+      try { if (window.__siteSettings && window.__siteSettings.whatsapp) num = String(window.__siteSettings.whatsapp).replace(/[^\d]/g, ''); } catch (e) {}
+      wa.href = 'https://wa.me/' + num + '?text=' +
+        encodeURIComponent('السلام عليكم يا هندسة، عايز كود حصة «' + (l.title || '') + '»');
+      wa.target = '_blank'; wa.rel = 'noopener';
+    }
+
+    var form = page.querySelector('[data-code-form]');
+    var input = page.querySelector('#codeInput');
+    var err = page.querySelector('[data-code-err]');
+    var btn = page.querySelector('[data-code-go]');
+    if (!form || !input) return;
+    input.addEventListener('input', function () {
+      var v = String(input.value || '').toUpperCase().replace(/[^A-Z0-9-]/g, '');
+      if (v !== input.value) input.value = v;
+    });
+    form.addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      err.hidden = true;
+      var val = input.value.trim();
+      if (val.replace(/[^A-Za-z0-9]/g, '').length < 6) {
+        err.textContent = 'اكتب الكود كامل.';
+        err.hidden = false;
+        input.focus();
+        return;
+      }
+      btn.disabled = true; btn.textContent = 'بنتأكد…';
+      AH.redeemCode(val, l).then(function () {
+        btn.textContent = 'اتفتحت ✓';
+        setTimeout(function () { renderLectureNow(page); }, 450);
+      }).catch(function (e) {
+        btn.disabled = false; btn.textContent = 'افتح الحصة';
+        err.textContent = codeMsg(e);
+        err.hidden = false;
+        input.focus(); input.select();
+      });
     });
   }
 
@@ -222,13 +337,14 @@
     }).catch(function () { return true; });
   }
 
-  function renderLecturePage(page, all, l, i, useAccounts, isAdmin) {
+  function renderLecturePage(page, all, l, i, useAccounts, isAdmin, round) {
     var lg = gradeOf(l);
+    round = +round > 1 ? +round : 1;
       var mediaP = (window.AH && AH.getLectureMedia)
         ? AH.getLectureMedia(l.id).catch(function () { return null; })
         : Promise.resolve(null);
       var viewsP = useAccounts
-        ? AH.getViews(l.id).catch(function () { return {}; })
+        ? AH.getViews(l.id, round).catch(function () { return {}; })
         : Promise.resolve({});
 
       return Promise.all([mediaP, viewsP]).then(function (r) {
@@ -242,7 +358,7 @@
 
         var session = '';
         if (useAccounts) {
-          session = AH.Lecture.html(l, parts, views, { admin: isAdmin });
+          session = AH.Lecture.html(l, parts, views, { admin: isAdmin, round: round });
         } else if (parts.length) {
           session = parts.map(function (pt, pi) {
             var pv = videoInfo(pt.url), inner = '';
@@ -319,7 +435,7 @@
           '</div><div id="lectureExams"></div>' + nav;
 
         if (useAccounts) {
-          AH.Lecture.wire($('#lecSession'), l, parts, views, { admin: isAdmin });
+          AH.Lecture.wire($('#lecSession'), l, parts, views, { admin: isAdmin, round: round });
         } else {
           $$('.video-card[data-embed]').forEach(function (vc) {
             vc.addEventListener('click', function () {

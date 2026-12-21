@@ -423,26 +423,32 @@
   };
 
   /* ------------------------------------------------------------- student data */
-  AH.getViews = function (lectureId) {
+  /* المشاهدات بقت لكل «فتحة»: كود جديد = عدّاد جديد للأجزاء.
+     المشاهدات القديمة اللي ملّهاش round بتتحسب فتحة 1. */
+  AH.getViews = function (lectureId, round) {
     if (!AH.db || !state.user) return Promise.resolve({});
+    var r = +round > 1 ? +round : 1;
     return AH.db.collection('users').doc(state.user.uid).collection('views').get().then(function (qs) {
       var out = {};
       qs.forEach(function (d) {
         var v = d.data() || {};
         if (String(v.lectureId) !== String(lectureId)) return;
+        if ((+v.round || 1) !== r) return;
         out[+v.part] = v;
       });
       return out;
     }).catch(function () { return {}; });
   };
 
-  AH.addView = function (lectureId, part, lectureTitle, partTitle, current) {
+  AH.addView = function (lectureId, part, lectureTitle, partTitle, current, round) {
     if (!AH.db || !state.user) return Promise.reject(new Error('not signed in'));
-    var ref = AH.db.collection('users').doc(state.user.uid).collection('views').doc(lectureId + '__' + part);
+    var r = +round > 1 ? +round : 1;
+    var docId = lectureId + '__' + part + (r > 1 ? '__r' + r : '');
+    var ref = AH.db.collection('users').doc(state.user.uid).collection('views').doc(docId);
     var now = AH.serverTimestamp();
     if (!current) {
       return ref.set({
-        lectureId: String(lectureId), part: +part,
+        lectureId: String(lectureId), part: +part, round: r,
         lectureTitle: String(lectureTitle || ''), partTitle: String(partTitle || ''),
         count: 1, firstAt: now, lastAt: now
       });
@@ -499,6 +505,93 @@
     }).catch(function () { return null; });
   };
 
+  /* ================================================================ الأكواد
+     كل حصة ليها وضعين: «مفتوحة» لأي طالب متوافق عليه، أو «بالأكواد» —
+     لازم كود من المستر. الكود بيتخزن في codes/{CODE}، والفتح بيتسجل في
+     users/{uid}/unlocks/{lectureId}. القواعد في firestore.rules هي اللي
+     بتمنع الطالب من إنه يفتح من غير كود. */
+  AH.accessOf = function (l) {
+    return (l && String(l.access) === 'code') ? 'code' : 'open';
+  };
+
+  /* الكود بيتكتب بحروف كابيتال وأرقام، والشرطة اللي في النص مش مهمة */
+  AH.normCode = function (raw) {
+    return String(raw || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 20);
+  };
+  AH.prettyCode = function (code) {
+    var c = AH.normCode(code);
+    return c.length > 4 ? c.slice(0, 4) + '-' + c.slice(4) : c;
+  };
+
+  AH.getUnlock = function (lectureId) {
+    if (!AH.db || !state.user) return Promise.resolve(null);
+    return AH.db.collection('users').doc(state.user.uid).collection('unlocks')
+      .doc(String(lectureId)).get()
+      .then(function (s) { return s.exists ? s.data() : null; })
+      .catch(function () { return null; });
+  };
+
+  AH.getUnlocks = function () {
+    if (!AH.db || !state.user) return Promise.resolve({});
+    return AH.db.collection('users').doc(state.user.uid).collection('unlocks').get()
+      .then(function (qs) {
+        var out = {};
+        qs.forEach(function (d) { out[d.id] = d.data() || {}; });
+        return out;
+      }).catch(function () { return {}; });
+  };
+
+  function redeemError(reason) { return { reason: reason }; }
+
+  /* الطالب بيدخل الكود: نتأكد منه، نعلّمه باسمه، وبعدها نفتحله الحصة. */
+  AH.redeemCode = function (raw, lecture) {
+    if (!AH.db || !state.user) return Promise.reject(redeemError('signedout'));
+    var code = AH.normCode(raw);
+    if (code.length < 6) return Promise.reject(redeemError('short'));
+    var lectureId = String((lecture && lecture.id) || '');
+    var ref = AH.db.collection('codes').doc(code);
+    var unref = AH.db.collection('users').doc(state.user.uid).collection('unlocks').doc(lectureId);
+
+    function open() {
+      return unref.get().then(function (s) {
+        var cur = s.exists ? (s.data() || {}) : null;
+        /* نفس الكود اللي اتسجل قبل كده (مثلاً الاتصال قطع بعد ما اتسجل) */
+        if (cur && String(cur.code) === code) return true;
+        /* كل كود جديد = فتحة جديدة: الأجزاء ترجع من الأول والعدّاد يتصفّر */
+        var round = cur ? ((+cur.round || 1) + 1) : 1;
+        return unref.set({
+          lectureId: lectureId,
+          lectureTitle: String((lecture && lecture.title) || ''),
+          code: code,
+          round: round,
+          at: AH.serverTimestamp()
+        }).then(function () { return true; });
+      });
+    }
+
+    return ref.get().then(function (snap) {
+      if (!snap.exists) throw redeemError('wrong');
+      var d = snap.data() || {};
+      if (String(d.lectureId) !== lectureId) throw redeemError('other');
+      if (d.revoked === true) throw redeemError('revoked');
+      var shared = d.shared === true;
+      if (!shared && d.usedBy && String(d.usedBy) !== String(state.user.uid)) throw redeemError('used');
+      /* مستخدم قبلي بنفس الحساب (مثلاً الاتصال قطع بعد التسجيل) — نكمّل بس */
+      if (shared || d.usedBy) return open();
+      var nm = (state.profile && state.profile.name) || state.user.email || '';
+      return ref.update({
+        usedBy: state.user.uid,
+        usedAt: AH.serverTimestamp(),
+        usedByName: String(nm)
+      }).then(open);
+    }).catch(function (e) {
+      if (e && e.reason) throw e;
+      if (e && e.code === 'permission-denied') throw redeemError('denied');
+      if (e && e.code === 'unavailable') throw redeemError('offline');
+      throw e;
+    });
+  };
+
   /* --------------------------------------------------------------- admin side */
   AH.watchPending = function (cb) {
     if (!AH.db) return function () {};
@@ -538,13 +631,16 @@
   };
 
   AH.studentData = function (uid) {
-    if (!AH.db) return Promise.resolve({ views: [], results: [] });
+    if (!AH.db) return Promise.resolve({ views: [], results: [], unlocks: [] });
     var base = AH.db.collection('users').doc(uid);
     return Promise.all([
       base.collection('views').get().then(function (qs) {
         var a = []; qs.forEach(function (d) { a.push(d.data() || {}); }); return a;
       }).catch(function () { return []; }),
       base.collection('results').get().then(function (qs) {
+        var a = []; qs.forEach(function (d) { a.push(d.data() || {}); }); return a;
+      }).catch(function () { return []; }),
+      base.collection('unlocks').get().then(function (qs) {
         var a = []; qs.forEach(function (d) { a.push(d.data() || {}); }); return a;
       }).catch(function () { return []; })
     ]).then(function (r) {
@@ -556,15 +652,86 @@
         var ta = AH.toDate(a.finishedAt), tb = AH.toDate(b.finishedAt);
         return (tb ? tb.getTime() : 0) - (ta ? ta.getTime() : 0);
       });
-      return { views: r[0], results: r[1] };
+      r[2].sort(function (a, b) {
+        var ta = AH.toDate(a.at), tb = AH.toDate(b.at);
+        return (tb ? tb.getTime() : 0) - (ta ? ta.getTime() : 0);
+      });
+      return { views: r[0], results: r[1], unlocks: r[2] };
     });
   };
 
   AH.saveLectureMedia = function (lectureId, media) {
     if (!AH.db || !AH.isAdmin()) return Promise.reject(new Error('not admin'));
-    return AH.db.collection('lectures').doc(String(lectureId)).set({
+    var doc = {
       videos: media.videos || [], video: media.video || '',
       updatedAt: AH.serverTimestamp()
-    }, { merge: true });
+    };
+    if (media.access) doc.access = media.access === 'code' ? 'code' : 'open';
+    return AH.db.collection('lectures').doc(String(lectureId)).set(doc, { merge: true });
+  };
+
+  /* ------------------------------------------------------- أكواد المستر */
+  AH.codeRandom = function () {
+    var A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', s = '', b = new Uint8Array(8);
+    if (window.crypto && window.crypto.getRandomValues) window.crypto.getRandomValues(b);
+    else for (var k = 0; k < 8; k++) b[k] = Math.floor(Math.random() * 256);
+    for (var i = 0; i < 8; i++) s += A.charAt(b[i] % A.length);
+    return s;
+  };
+
+  AH.listCodes = function (lectureId) {
+    if (!AH.db) return Promise.resolve([]);
+    return AH.db.collection('codes').where('lectureId', '==', String(lectureId)).get()
+      .then(function (qs) {
+        var list = [];
+        qs.forEach(function (d) { var v = d.data() || {}; v.id = d.id; list.push(v); });
+        list.sort(function (a, b) {
+          var ta = AH.toDate(a.createdAt), tb = AH.toDate(b.createdAt);
+          return (tb ? tb.getTime() : 0) - (ta ? ta.getTime() : 0);
+        });
+        return list;
+      });
+  };
+
+  /* بيعمل كود جديد ويرجّعه. opts: { note, shared } */
+  AH.createCode = function (lecture, opts) {
+    if (!AH.db || !AH.isAdmin()) return Promise.reject(new Error('not admin'));
+    opts = opts || {};
+    var tries = 0;
+    function attempt() {
+      var id = AH.codeRandom();
+      var ref = AH.db.collection('codes').doc(id);
+      return ref.get().then(function (s) {
+        if (s.exists) {
+          if (++tries < 5) return attempt();
+          throw new Error('مش عارف أعمل كود جديد، جرّب تاني.');
+        }
+        return ref.set({
+          code: id,
+          lectureId: String((lecture && lecture.id) || ''),
+          lectureTitle: String((lecture && lecture.title) || ''),
+          note: String(opts.note || '').slice(0, 60),
+          shared: !!opts.shared,
+          usedBy: null,
+          usedByName: '',
+          usedAt: null,
+          revoked: false,
+          createdAt: AH.serverTimestamp()
+        }).then(function () { return id; });
+      });
+    }
+    return attempt();
+  };
+
+  AH.revokeCode = function (code) {
+    if (!AH.db || !AH.isAdmin()) return Promise.reject(new Error('not admin'));
+    return AH.db.collection('codes').doc(AH.normCode(code)).update({
+      revoked: true, revokedAt: AH.serverTimestamp()
+    });
+  };
+
+  AH.deleteCode = function (code) {
+    if (!AH.db || !AH.isAdmin()) return Promise.reject(new Error('not admin'));
+    return AH.db.collection('codes').doc(AH.normCode(code)).delete();
   };
 })();

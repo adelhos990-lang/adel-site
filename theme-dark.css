@@ -478,3 +478,8 @@ body.has-bar{padding-bottom:86px}
 .rpass svg{width:16px;height:16px}
 .rpass.ok{color:#7BE0A8}
 .rpass.no{color:#F8A9A9}
+
+/* ---------- الحصص بالأكواد ---------- */
+.tag.lock{background:rgba(242,200,121,.16);color:var(--gold)}
+.tag.ok{background:rgba(16,185,129,.16);color:#4ADE9B}
+.code-gate .code-input{background:rgba(255,255,255,.05);border-color:var(--line-2);color:var(--text)}

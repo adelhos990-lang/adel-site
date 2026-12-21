@@ -294,9 +294,11 @@ switches itself off.
 
 ```
 users/{uid}                       name, email, status(pending|approved|rejected), createdAt, approvedAt
-users/{uid}/views/{lectureId}__{part}   lectureId, part, lectureTitle, partTitle, count, firstAt, lastAt
+users/{uid}/views/{lectureId}__{part}[__r{round}]   lectureId, part, round, lectureTitle, partTitle, count, firstAt, lastAt
 users/{uid}/results/{autoId}      examId, examTitle, correct, total, startedAt, finishedAt
-lectures/{lectureId}              videos[], video, updatedAt
+users/{uid}/unlocks/{lectureId}   lectureId, lectureTitle, code, round, at
+codes/{CODE}                      code, lectureId, lectureTitle, note, shared, usedBy, usedByName, usedAt, revoked, createdAt
+lectures/{lectureId}              videos[], video, access(open|code), updatedAt
 ```
 
 ### Known limits (be honest with the teacher)
@@ -310,3 +312,57 @@ lectures/{lectureId}              videos[], video, updatedAt
   still fake their own count or score. This is a deterrent for normal use, not
   an exam-proof system.
 - One Google account can always sign up a second time with another email.
+
+## أكواد فتح الحصص (v18)
+
+Every lecture now has an access mode, set in the admin page (`الحصة دي تتفتح إزاي؟`):
+
+- **مفتوحة** — any approved student opens it, exactly as before.
+- **بالكود** — the lesson stays shut until the student types a code the teacher
+  made for them. One code = one student, one use, then it is spent. A second
+  viewing needs a new code from the teacher.
+
+### How the teacher uses it
+
+1. `admin.html` → `المحاضرات` → set the lecture to `بالكود` and save. The lesson
+   page now shows a code box instead of the video. The save requires being
+   signed in with the teacher's Firebase account (`الطلاب` tab), because the
+   video links have to live in Firestore, not in the public `lectures.json`.
+2. In the lecture list press `الأكواد` → type the student's name (optional) →
+   `اعمل كود جديد`. Each code looks like `K7M2-9QXR`.
+3. `نسخ` copies the code, `واتساب` opens WhatsApp with a ready message holding
+   the code and the lecture name.
+4. The list under the codes shows `متاح` / `اتستخدم — <student> · <date>` /
+   `ملغي`, plus `إلغاء` (kills an unused code) and `حذف`.
+
+The `الطلاب` tab also shows, per student, every lesson they opened with a code,
+the code itself and when. `فتحة 2` means it is their second paid opening.
+
+### How the student sees it
+
+The lecture page shows `الحصة دي بالكود` with one field and `افتح الحصة`. A wrong
+code, a code used by someone else, or a revoked code each get their own message.
+After a correct code the page reloads itself and the lesson opens normally
+(exam gate first, then parts and views).
+
+### Codes and the view limit
+
+Each code is one paid opening. Redeeming a new code for the same lecture starts
+a fresh round: the part order resets and each part gets its `maxViews` again
+(the counters are stored per round, `__r{round}` in the view doc id). Old rounds
+stay in Firestore as history.
+
+### Rules to publish
+
+`firestore.rules` changed for this: it now has `codes/` and
+`users/{uid}/unlocks/`, and it carries the teacher's email already filled in.
+Paste the whole file in Firebase Console → Firestore → Rules → Publish. Without
+that publish the code box answers «مش قادر أفتح الحصة».
+
+### Known limits of the codes
+
+- The video URLs are protected by the rules, but the PDF is still a normal file
+  in the public repo, so its direct link works for anyone who has it. The lesson
+  page hides it until the code is redeemed; the file itself is not protected.
+- A student can pass their account (not the code) to a friend after redeeming.
+  The code itself cannot be reused.

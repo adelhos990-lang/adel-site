@@ -461,3 +461,11 @@ body.has-bar{padding-bottom:92px}
 .rpass svg{width:16px;height:16px}
 .rpass.ok{color:#0B7A5A}
 .rpass.no{color:#B8412A}
+
+/* ---------- الحصص بالأكواد ---------- */
+.tag.lock{background:#FFF3D6;color:#8A5A00}
+.tag.ok{background:#E3F8EF;color:#0B7A5A}
+.code-gate{margin:4px auto 0}
+.code-input{direction:ltr;text-align:center;font-family:var(--font-en);font-size:19px;font-weight:700;
+  letter-spacing:.2em;text-transform:uppercase;padding:15px 12px}
+.code-gate .gate-actions .btn svg{width:15px;height:15px}

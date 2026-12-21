@@ -244,7 +244,7 @@
     msg.className = 'watch-msg';
     msg.textContent = 'بنسجل المشاهدة…';
 
-    AH.addView(lec.id, i, lec.title, parts[i].title, cur).then(function () {
+    AH.addView(lec.id, i, lec.title, parts[i].title, cur, opts.round).then(function () {
       views[i] = { lectureId: String(lec.id), part: i, count: cur + 1, lastAt: new Date() };
       var now = cur + 1;
 
