@@ -178,8 +178,10 @@ service cloud.firestore {
 
     /* ---------------- لينكات الحصص (مش في الريبو العام) ---------------- */
     match /lectures/{lectureId} {
-      /* الطالب المتوافق عليه بس. ولو الحصة بالأكواد، لازم يكون فتحها بكود. */
-      allow get: if isApproved() && (unlocked(lectureId) || !isCoded(lectureId));
+      /* المتوافق عليه بس. ولو الحصة بالأكواد، لازم يكون فتحها بكود —
+         إلا المستر: هو بيشوف أي حصة على طول عشان يقدر يظبطها ويعاينها. */
+      allow get: if isAdmin()
+        || (isApproved() && (unlocked(lectureId) || !isCoded(lectureId)));
       allow list: if isAdmin();
       allow write: if isAdmin();
     }

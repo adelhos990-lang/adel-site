@@ -16,6 +16,9 @@
   var GATE      = CFG.gateToApprovedStudents !== false;    // الافتراضي: للطلبة المقبولين بس
   var MODE      = CFG.hintOnly === true ? 'hint' : 'full';
   var AVATAR   = CFG.avatar || 'ai-chat-avatar.jpg';
+  /* فقاعة فوق زرار الشات: بتفضل ظاهرة، وبتختفي لحظة ما إيدك تلمس الشاشة */
+  var TIP_ON   = CFG.introBubble !== false;
+  var TIP_X    = String(CFG.introText || 'أنا AI مستر عادل، اسألني وهجاوبك في أي سؤال');
   var MAXLEN   = 1000;
   var STORE    = 'ahai-chat-v1';
   var KEEP     = 12;   // عدد الرسايل المحفوظة
@@ -61,6 +64,20 @@
   + '.ahai-fab.is-open .ahai-fab-x{display:block}'
   + '.ahai-fab.ahai-lift{bottom:calc(84px + env(safe-area-inset-bottom))}'
   + '.ahai-fab[hidden]{display:none!important}'
+
+  /* فقاعة الترحيب فوق زرار الشات */
+  + '.ahai-tip{position:fixed;z-index:8999;inset-inline-end:16px;bottom:calc(84px + env(safe-area-inset-bottom));'
+  + 'max-width:min(300px,calc(100vw - 32px));padding:9px 14px;border-radius:15px;pointer-events:none;'
+  + 'background:var(--ah-surface);color:var(--ah-text);border:1px solid var(--ah-line);box-shadow:var(--ah-shadow);'
+  + 'font-family:var(--font-ar),"IBM Plex Sans Arabic",system-ui,sans-serif;font-size:12.5px;line-height:1.6;'
+  + 'opacity:0;transform:translateY(4px);transition:opacity .14s ease,transform .14s ease}'
+  + '.ahai-tip.in{opacity:1;transform:none}'
+  + '.ahai-tip[hidden]{display:none}'
+  + '.ahai-tip::after{content:"";position:absolute;inset-inline-end:26px;bottom:-6px;width:12px;height:12px;'
+  + 'background:var(--ah-surface);border-inline-end:1px solid var(--ah-line);border-bottom:1px solid var(--ah-line);'
+  + 'transform:rotate(45deg);border-end-end-radius:2px}'
+  + '.ahai-tip.ahai-lift{bottom:calc(152px + env(safe-area-inset-bottom))}'
+  + '@media (prefers-reduced-motion:reduce){.ahai-tip{transition:none!important}}'
 
   + '.ahai-panel{position:fixed;z-index:9001;inset-inline-end:16px;bottom:calc(86px + env(safe-area-inset-bottom));'
   + 'width:min(380px,calc(100vw - 24px));height:min(560px,calc(100dvh - 130px));display:flex;flex-direction:column;'
@@ -192,7 +209,7 @@
   }
 
   /* ---------- الواجهة ---------- */
-  var fab, panel, bodyEl, inputEl, sendEl, dots;
+  var fab, panel, bodyEl, inputEl, sendEl, dots, tip, tipTimer = null;
 
   function build() {
     var root = document.createElement('div');
@@ -240,6 +257,14 @@
       + '<div class="ahai-note">المساعد ممكن يغلط — راجع الإجابة مع المستر</div>';
 
     root.appendChild(panel);
+    if (TIP_ON) {
+      tip = document.createElement('div');
+      tip.className = 'ahai-tip';
+      tip.setAttribute('role', 'status');
+      tip.hidden = true;
+      tip.textContent = TIP_X;
+      root.appendChild(tip);
+    }
     root.appendChild(fab);
     document.body.appendChild(root);
 
@@ -282,7 +307,36 @@
     var bar = document.querySelector('.exam-bar');
     var h = bar ? bar.getBoundingClientRect().height : 0;
     fab.classList.toggle('ahai-lift', h > 0);
+    if (tip) tip.classList.toggle('ahai-lift', h > 0);
     panel.style.setProperty('--ah-bar', h ? h + 'px' : '0px');
+  }
+
+  /* ---------- فقاعة فوق الزرار ----------
+     بتفضل ظاهرة طول الوقت، وبتختفي أول ما الإيد تلمس الشاشة،
+     وترجع تاني أول ما تترفع. مابتاخدش أي لمسة (pointer-events:none). */
+  var tipDown = false;
+  function hideTip() {
+    if (!tip) return;
+    tip.classList.remove('in');
+  }
+  function showTip() {
+    if (!tip || !TIP_ON || !allowed || open || tipDown) return;
+    tip.hidden = false;
+    requestAnimationFrame(function () { if (tip && !tipDown && allowed && !open) tip.classList.add('in'); });
+  }
+  function armTip() {
+    if (!tip || tip.__armed) return;
+    tip.__armed = true;
+    var down = function () { tipDown = true; hideTip(); };
+    var up = function () { tipDown = false; showTip(); };
+    document.addEventListener('pointerdown', down, true);
+    document.addEventListener('touchstart', down, { capture: true, passive: true });
+    document.addEventListener('mousedown', down, true);
+    document.addEventListener('pointerup', up, true);
+    document.addEventListener('touchend', up, true);
+    document.addEventListener('mouseup', up, true);
+    document.addEventListener('pointercancel', up, true);
+    document.addEventListener('touchcancel', up, true);
   }
 
   function setOpen(v) {
@@ -293,10 +347,14 @@
     fab.setAttribute('aria-expanded', open ? 'true' : 'false');
     fab.setAttribute('aria-label', open ? 'اقفل الشات' : TITLE);
     if (open) {
+      hideTip();
       placeFab();
       if (!bodyEl.childElementCount) render();
       if (window.innerWidth > 520) { try { inputEl.focus(); } catch (e) {} }
       scrollDown();
+    } else {
+      placeFab();
+      showTip();
     }
   }
   function toggle() { if (!allowed) return; setOpen(!open); }
@@ -432,7 +490,9 @@
   function syncGate() {
     if (!fab) return;
     fab.hidden = !allowed;
-    if (!allowed) setOpen(false);
+    if (!allowed) { setOpen(false); hideTip(); return; }
+    armTip();
+    showTip();
   }
 
   function applyGate() {

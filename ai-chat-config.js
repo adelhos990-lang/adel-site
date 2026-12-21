@@ -22,5 +22,11 @@ window.AI_CHAT_CONFIG = {
   gateToApprovedStudents: true,
 
   /* 6) وضع التلميح: false = شرح كامل / true = تلميح بس من غير إجابة نهائية */
-  hintOnly: false
+  hintOnly: false,
+
+  /* 7) الفقاعة اللي بتفضل فوق زرار الشات — بتقول للداخل إن ده مساعد ذكي.
+        بتختفي أول ما الإيد تلمس الشاشة، وترجع تاني لما تترفع.
+        introBubble: false = متظهرش خالص */
+  introBubble: true,
+  introText: "أنا AI مستر عادل، اسألني وهجاوبك في أي سؤال"
 };

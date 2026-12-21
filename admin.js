@@ -312,6 +312,11 @@
           toast('لينك الجزء ' + (pi + 1) + ' لازم يبدأ بـ https://', 'err'); return;
         }
       }
+      /* حماية: لو الخانات فاضية والحصة ليها أجزاء محفوظة، ما نمسحهاش بالساهل */
+      if (!parts.length && state.editing != null && (+(state.lectures[state.editing] || {}).parts || 0) > 0) {
+        var saved = +state.lectures[state.editing].parts || 0;
+        if (!confirm('الحصة دي فيها ' + saved + ' جزء محفوظين، والخانات فاضية دلوقتي.\nلو كملت، الأجزاء المحفوظة هتتشال. نكمل؟')) return;
+      }
       var access = $('#pAccess').value === 'code' ? 'code' : 'open';
       var canMedia = !!(window.AH && AH.saveLectureMedia && AH.enabled && AH.enabled() && AH.isAdmin());
       var hadMedia = idx != null && (String((arr[idx] || {}).access || '') === 'code' || (+((arr[idx] || {}).parts) || 0) > 0);

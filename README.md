@@ -366,3 +366,19 @@ that publish the code box answers «مش قادر أفتح الحصة».
   page hides it until the code is redeemed; the file itself is not protected.
 - A student can pass their account (not the code) to a friend after redeeming.
   The code itself cannot be reused.
+
+## فقاعة المساعد الذكي (v18)
+
+The chat button now carries a small persistent bubble above it:
+«أنا مساعد ذكي 🤖 اسألني أي حاجة». It tells whoever lands on the site that the
+assistant is an AI, not the teacher.
+
+- It stays visible while the page is idle, hides the instant the screen is
+  touched (`pointerdown` / `touchstart` / `mousedown` anywhere), and comes back
+  when the finger or mouse is lifted.
+- `pointer-events:none`: it can never take the tap that opens the chat, and it
+  does not move the layout.
+- Same visibility rules as the button: approved students (and the teacher),
+  never on exam pages, never on the admin page.
+- It hides while the chat panel is open and returns when the panel is closed.
+- Wording and on/off live in `ai-chat-config.js` (`introBubble`, `introText`).
