@@ -478,7 +478,7 @@
         '<div class="qrow-head"><span class="qn">' + (i + 1) + '</span>' +
         '<button class="btn btn-danger btn-sm" type="button" data-qdel="' + i + '">حذف السؤال</button></div>' +
         '<label>السؤال</label>' +
-        '<textarea data-q rows="2" placeholder="اكتب السؤال هنا">' + esc(q.q || '') + '</textarea>' +
+        '<textarea data-q="' + i + '" rows="2" placeholder="اكتب السؤال هنا">' + esc(q.q || '') + '</textarea>' +
         '<div class="opts-edit">' + q.options.map(function (o, j) {
           return '<label class="opt-edit' + (q.answer === j ? ' on' : '') + '">' +
             '<input type="radio" name="ans' + i + '" value="' + j + '" data-qans="' + i + '"' + (q.answer === j ? ' checked' : '') + '>' +
@@ -497,11 +497,11 @@
     box.__wired = true;
     box.addEventListener('input', function (ev) {
       var t = ev.target;
-      if (t.hasAttribute('data-q')) { state.qs[+t.getAttribute('data-q')].q = t.value; return; }
-      if (t.hasAttribute('data-qwhy')) { state.qs[+t.getAttribute('data-qwhy')].why = t.value; return; }
+      if (t.hasAttribute('data-q')) { var qi = +t.getAttribute('data-q'); if (!isNaN(qi) && state.qs[qi]) state.qs[qi].q = t.value; return; }
+      if (t.hasAttribute('data-qwhy')) { var wi = +t.getAttribute('data-qwhy'); if (!isNaN(wi) && state.qs[wi]) state.qs[wi].why = t.value; return; }
       if (t.hasAttribute('data-qopt')) {
         var p = t.getAttribute('data-qopt').split('-');
-        state.qs[+p[0]].options[+p[1]] = t.value;
+        if (state.qs[+p[0]] && state.qs[+p[0]].options) state.qs[+p[0]].options[+p[1]] = t.value;
       }
     });
     box.addEventListener('change', function (ev) {
