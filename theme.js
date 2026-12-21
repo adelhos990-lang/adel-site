@@ -29,3 +29,19 @@
     apply(next);
   });
 })();
+
+/* ---------- تحميل شات المساعد على كل الصفحات ---------- */
+(function () {
+  try {
+    if (/admin/i.test(location.pathname)) return;
+    var cfg = document.createElement('script');
+    cfg.src = 'ai-chat-config.js?v=1';
+    cfg.onload = function () {
+      var w = document.createElement('script');
+      w.src = 'ai-chat.js?v=1';
+      document.body.appendChild(w);
+    };
+    cfg.onerror = function () {};
+    document.body.appendChild(cfg);
+  } catch (e) {}
+})();
