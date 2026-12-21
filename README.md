@@ -382,3 +382,27 @@ assistant is an AI, not the teacher.
   never on exam pages, never on the admin page.
 - It hides while the chat panel is open and returns when the panel is closed.
 - Wording and on/off live in `ai-chat-config.js` (`introBubble`, `introText`).
+
+## سطر بينوّر مع النزول (v18)
+
+The bio block on `index.html` — «منصة مستر عادل حسام... الحلم مش بعيد» — is now
+scroll-driven: the whole paragraph sits dim, and lights up word by word as the
+page scrolls down, with a soft glow on the lit words, until every word is lit.
+Scrolling back up dims it again. One continuous cascade over the whole block, in
+reading order.
+
+- The engine is `hero-glow.js`. `site.js` calls `AHGlow.enhance()` right after
+  the bio is filled from `site.json`, so editing the bio in the admin page keeps
+  working: whatever he writes in `bio_ar` gets the effect, line breaks included.
+- Every word is rendered twice (a dim copy and a lit copy stacked on top), so
+  Arabic letter joining is never broken. Only whole words are wrapped.
+- Progress is a pure function of `scrollY` for that section, updated on
+  `scroll` / `touchmove` / `resize` through `requestAnimationFrame`. Touch
+  scrolling works because the `scroll` event is the trigger, not the mouse.
+- `prefers-reduced-motion: reduce` or no JS: nothing is wrapped, the line stays
+  plain text, fully readable.
+- The glow CSS is injected by the script (not in `style.css`), because the site
+  swaps stylesheets between the light and dark themes; the dark colours hang off
+  `html[data-theme="dark"]`.
+- Nothing else moves: the lit copy is absolutely positioned, so the paragraph
+  keeps exactly the same height and line breaks.

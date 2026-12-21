@@ -82,6 +82,10 @@
         var v = s[el.getAttribute('data-site')];
         if (v) el.textContent = v;
       });
+      /* آخر سطر في النبذة بينوّر مع النزول (hero-glow.js) */
+      if (window.AHGlow && typeof window.AHGlow.enhance === 'function') {
+        try { window.AHGlow.enhance(); } catch (e) {}
+      }
       $$('[data-photo]').forEach(function (wrap) {
         var img = $('img', wrap);
         if (!img) return;
