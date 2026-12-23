@@ -592,6 +592,28 @@
     });
   };
 
+  /* أسئلة الامتحانات بقت في Firestore (مش في الريبو العام) */
+  AH.getExam = function (examId) {
+    if (!AH.db || !state.user || !AH.isApproved()) return Promise.resolve(null);
+    return AH.db.collection('exams').doc(String(examId)).get().then(function (snap) {
+      return snap.exists ? snap.data() : null;
+    }).catch(function () { return null; });
+  };
+
+  AH.listExams = function () {
+    if (!AH.db || !AH.isAdmin()) return Promise.resolve([]);
+    return AH.db.collection('exams').get().then(function (qs) {
+      var out = [];
+      qs.forEach(function (d) { var v = d.data() || {}; v.id = d.id; out.push(v); });
+      return out;
+    }).catch(function () { return []; });
+  };
+
+  AH.saveExamDoc = function (examId, exam) {
+    if (!AH.db || !AH.isAdmin()) return Promise.reject(new Error('not admin'));
+    return AH.db.collection('exams').doc(String(examId)).set(exam);
+  };
+
   /* --------------------------------------------------------------- admin side */
   AH.watchPending = function (cb) {
     if (!AH.db) return function () {};

@@ -60,7 +60,7 @@
         var n = 0;
         var card = function (ex) {
           n += 1;
-          var qn = cleanQuestions(ex).length, lec = lecOf(ex);
+          var qn = (+ex.qCount || cleanQuestions(ex).length), lec = lecOf(ex);
           return '<a class="lec-card" href="exam.html?id=' + encodeURIComponent(ex.id || ('exam-' + n)) + '">' +
             '<span class="num">' + pad(n) + '<small>EXAM</small></span>' +
             '<span class="body"><h3>' + esc(ex.title || ('امتحان ' + n)) + '</h3>' +
@@ -95,12 +95,50 @@
     }
   }
 
+  function passMarkOf(ex) {
+    var p = parseInt(ex && ex.pass, 10);
+    return isNaN(p) ? 50 : Math.max(0, Math.min(100, p));
+  }
+  function minutesOf(ex, n) {
+    var m = parseInt(ex && ex.minutes, 10);
+    if (!(m > 0)) m = Math.max(1, n);          /* الافتراضي: دقيقة لكل سؤال */
+    return Math.max(1, Math.min(240, m));
+  }
+  function hashStr(s) {
+    var h = 2166136261;
+    for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+    return h >>> 0;
+  }
+  function mulberry32(a) {
+    return function () {
+      a |= 0; a = a + 0x6D2B79F5 | 0;
+      var t = Math.imul(a ^ a >>> 15, 1 | a);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  function shuffled(arr, rnd) {
+    var a = arr.slice();
+    for (var i = a.length - 1; i > 0; i--) {
+      var j = Math.floor(rnd() * (i + 1));
+      var t = a[i]; a[i] = a[j]; a[j] = t;
+    }
+    return a;
+  }
+
   function renderExamNow(page) {
     var startedAt = new Date();
     var id = new URLSearchParams(location.search).get('id');
-    Promise.all([loadJSON('exams.json'), loadJSON('lectures.json').catch(function () { return { lectures: [] }; })])
+    /* الأسئلة بقت في الفايربيز؛ exams.json فيه البيانات بس */
+    var docP = (window.AH && AH.getExam) ? AH.getExam(id) : Promise.resolve(null);
+    Promise.all([loadJSON('exams.json'), loadJSON('lectures.json').catch(function () { return { lectures: [] }; }), docP])
       .then(function (r) {
-        var exams = r[0].exams || [], lectures = r[1].lectures || [];
+        var exams = r[0].exams || [], lectures = r[1].lectures || [], doc = r[2];
+        if (doc && doc.questions && exams.length) {
+          for (var z = 0; z < exams.length; z++) {
+            if (String(exams[z].id) === String(doc.id || id)) { exams[z] = Object.assign({}, exams[z], doc); break; }
+          }
+        }
         var i = -1;
         for (var k = 0; k < exams.length; k++) { if (String(exams[k].id) === String(id)) { i = k; break; } }
         if (i < 0 && exams.length === 1) i = 0;
@@ -110,7 +148,6 @@
           return;
         }
         var ex = exams[i], qs = cleanQuestions(ex);
-        var passMark = (function () { var p = parseInt(ex.pass, 10); return isNaN(p) ? 50 : Math.max(0, Math.min(100, p)); })();
         var exGrade = gradeOf(ex);
         var gPage = exGrade === 'two' ? 'secondary-two.html' : 'secondary-three.html';
         document.title = (ex.title || 'امتحان') + ' | م. عادل حسام';
@@ -123,155 +160,280 @@
         if (ex.lecture) {
           for (var m = 0; m < lectures.length; m++) { if (String(lectures[m].id) === String(ex.lecture)) { lec = lectures[m]; break; } }
         }
+        var accounts = !!(window.AH && AH.enabled && AH.enabled() && AH.isApproved && AH.isApproved());
+        var prep = (accounts && AH.getResults)
+          ? AH.getResults().then(function (res) {
+              var n = 0;
+              (res || []).forEach(function (x) { if (String(x.examId) === String(ex.id)) n++; });
+              return { attempt: n + 1, seed: (AH.uid() || 'me') + '|' + ex.id + '|' + (n + 1) };
+            })
+          : Promise.resolve({ attempt: 1, seed: 'anon|' + ex.id + '|1' });
 
-        var answers = qs.map(function () { return -1; });
-        var submitted = false;
-
-        page.innerHTML =
-          (new URLSearchParams(location.search).get('lec')
-            ? '<div class="exam-gate-note"><b>امتحن الأول.</b> المحاضرة مش هتفتح غير لما تعدّي الامتحان ده — والنجاح من <bdi>' + passMark + '%</bdi>.</div>'
-            : '') +
-          '<div class="crumbs"><a href="index.html">الرئيسية</a><span>/</span>' +
-          '<a href="' + gPage + '">' + GRADE_LABEL[exGrade] + '</a><span>/</span>' +
-          '<span style="opacity:1;color:var(--muted)">' + esc(ex.title || 'امتحان') + '</span></div>' +
-          '<div class="lec-head"><span class="num big">' + pad(i + 1) + '<small>EXAM</small></span>' +
-          '<div><h1>' + esc(ex.title || ('امتحان ' + (i + 1))) + '</h1>' +
-          (ex.desc ? '<p class="lead">' + esc(ex.desc) + '</p>' : '') +
-          '<div class="meta"><span>' + qs.length + (qs.length === 1 ? ' سؤال' : ' أسئلة') + ' · اختيار من متعدد · النجاح من <bdi>' + passMark + '%</bdi></span>' +
-          (lec ? '<a class="tag" href="lecture.html?id=' + encodeURIComponent(lec.id) + '">' + ICON.book + ' ' + esc(lec.title || 'المحاضرة') + '</a>' : '') +
-          '</div></div></div>' +
-          '<div id="examResult"></div>' +
-          '<div class="q-list" id="qList">' + qs.map(function (q, qi) {
-            return '<div class="qcard" data-q="' + qi + '">' +
-              '<div class="qtop"><span class="qn">' + pad(qi + 1) + '</span>' +
-              '<div class="qt">' + esc(q.q) + '</div></div>' +
-              '<div class="opts">' + (q.options || []).map(function (o, oi) {
-                return '<button class="opt" type="button" data-opt="' + oi + '">' +
-                  '<span class="mk"><i></i></span><span class="ot">' + esc(o) + '</span></button>';
-              }).join('') + '</div></div>';
-          }).join('') + '</div>';
-
-        var bar = document.createElement('div');
-        bar.className = 'exam-bar';
-        bar.innerHTML = '<div class="wrap"><div class="exam-bar-in">' +
-          '<span class="exam-prog" id="examProg">جاوبت ٠ من ' + qs.length + '</span>' +
-          '<button class="btn btn-gold" id="examSubmit" type="button">سلّم الامتحان</button>' +
-          '</div></div>';
-        document.body.appendChild(bar);
-        document.body.classList.add('has-bar');
-
-        var prog = $('#examProg');
-        function countAnswered() { return answers.filter(function (a) { return a >= 0; }).length; }
-        function updateProg() {
-          var n = countAnswered();
-          prog.textContent = 'جاوبت ' + n + ' من ' + qs.length;
-          prog.classList.toggle('done', n === qs.length);
-        }
-
-        $('#qList').addEventListener('click', function (ev) {
-          var btn = ev.target.closest ? ev.target.closest('.opt') : null;
-          if (!btn || submitted) return;
-          var qc = btn.closest('.qcard');
-          var qi = +qc.getAttribute('data-q'), oi = +btn.getAttribute('data-opt');
-          answers[qi] = oi;
-          $$('.opt', qc).forEach(function (b) { b.classList.toggle('sel', b === btn); });
-          updateProg();
-        });
-
-        $('#examSubmit').addEventListener('click', function () {
-          if (submitted) return;
-          var first = -1;
-          for (var n = 0; n < answers.length; n++) { if (answers[n] < 0) { first = n; break; } }
-          if (first > -1) {
-            var left = qs.length - countAnswered();
-            prog.textContent = 'فاضل ' + left + (left === 1 ? ' سؤال' : ' أسئلة') + ' مش متجاوب' + (left === 1 ? '' : 'ة');
-            prog.classList.add('warn');
-            var target = $('.qcard[data-q="' + first + '"]');
-            if (target) target.scrollIntoView({ behavior: 'smooth', block: 'center' });
-            setTimeout(function () { updateProg(); prog.classList.remove('warn'); }, 3200);
-            return;
-          }
-          submitted = true;
-          grade();
-        });
-
-        function grade() {
-          var correct = 0;
-          qs.forEach(function (q, qi) {
-            var ok = answers[qi] === +q.answer;
-            if (ok) correct++;
-            var qc = $('.qcard[data-q="' + qi + '"]');
-            qc.classList.add(ok ? 'is-right' : 'is-wrong');
-            $$('.opt', qc).forEach(function (b) {
-              var oi = +b.getAttribute('data-opt');
-              b.disabled = true;
-              b.classList.remove('sel');
-              if (oi === +q.answer) b.classList.add('right');
-              else if (oi === answers[qi]) b.classList.add('wrong');
-            });
-            var note = document.createElement('div');
-            note.className = 'qnote ' + (ok ? 'ok' : 'no');
-            note.innerHTML = '<b>' + (ok ? ICON.check + ' صح' : ICON.x + ' غلط') + '</b>' +
-              (ok ? '' : '<span>الإجابة الصح: ' + esc((q.options || [])[+q.answer] || '') + '</span>') +
-              (q.why ? '<em>' + esc(q.why) + '</em>' : '');
-            qc.appendChild(note);
+        return prep.then(function (info) {
+          buildExam(page, ex, qs, {
+            passMark: passMarkOf(ex), exGrade: exGrade, gPage: gPage, lec: lec,
+            startedAt: startedAt, attempt: info.attempt, seed: info.seed, accounts: accounts
           });
-
-          var total = qs.length, pct = Math.round((correct / total) * 100);
-          var msg = pct >= 90 ? 'ممتاز! كده تمام.'
-            : pct >= 75 ? 'حلو جدًا. راجع اللي غلط وهتلاقيه واخد علامة.'
-            : pct >= 50 ? 'مقبول، بس محتاج تراجع المحاضرة تاني.'
-            : 'راجع المحاضرة والملف تاني، وبعدين حل الامتحان من أول وجديد.';
-          var res = $('#examResult');
-          var passed = pct >= passMark;
-          var lecHref = ex.lecture ? ('lecture.html?id=' + encodeURIComponent(ex.lecture)) : '';
-          res.innerHTML = '<div class="result ' + (pct >= 75 ? 'good' : pct >= 50 ? 'mid' : 'low') + '">' +
-            '<span class="en">Your score</span>' +
-            '<div class="score">' + correct + '<span>/' + total + '</span></div>' +
-            '<div class="pct">' + pct + '%</div>' +
-            '<p class="rpass ' + (passed ? 'ok' : 'no') + '">' +
-              (passed
-                ? (ICON.check + ' عدّيت — النجاح من <bdi>' + passMark + '%</bdi>' + (lecHref ? ' والمحاضرة اتفتحت.' : '.'))
-                : (ICON.x + ' لسه محتاج <bdi>' + passMark + '%</bdi>' + (lecHref ? ' عشان تفتح المحاضرة.' : '') + ' جرّب تاني.')) +
-            '</p>' +
-            '<p class="rmsg">' + esc(msg) + '</p>' +
-            '<p class="rsaved" id="examSaved"></p>' +
-            '<div class="racts">' +
-            (passed && lecHref ? '<a class="chip solid" href="' + lecHref + '">افتح المحاضرة</a>' : '') +
-            '<button class="btn btn-ghost" type="button" id="examAgain">حل تاني</button>' +
-            '<a class="chip" href="' + gPage + '">امتحانات الصف</a></div>' +
-            '</div>';
-          bar.parentNode.removeChild(bar);
-          document.body.classList.remove('has-bar');
-          res.scrollIntoView({ behavior: 'smooth', block: 'start' });
-          var again = $('#examAgain');
-          if (again) again.addEventListener('click', function () { location.reload(); });
-
-          var saved = $('#examSaved');
-          if (window.AH && AH.recordExam && AH.enabled && AH.enabled() && AH.isApproved() && !AH.isAdmin()) {
-            if (saved) { saved.className = 'rsaved'; saved.textContent = 'بنسجل درجتك…'; }
-            AH.recordExam({
-              examId: ex.id, examTitle: ex.title || '', correct: correct, total: total, startedAt: startedAt
-            }).then(function () {
-              if (saved) { saved.className = 'rsaved ok'; saved.textContent = 'درجتك اتسجلت عند المستر.'; }
-            }).catch(function (e) {
-              if (saved) {
-                saved.className = 'rsaved warn';
-                saved.textContent = (e && e.code === 'permission-denied')
-                  ? 'مش قادر أسجل الدرجة — حسابك مش متوافق عليه.'
-                  : 'مش قادر أسجل الدرجة — اتأكد من النت وجرّب تاني.';
-              }
-            });
-          } else if (saved) {
-            saved.style.display = 'none';
-          }
-        }
-
-        updateProg();
+        });
       })
       .catch(function () {
         page.innerHTML = emptyBox('مش قادر أحمّل الامتحان', 'جرّب تحديث الصفحة.');
       });
+  }
+
+  function buildExam(page, ex, qs, ctx) {
+    var passMark = ctx.passMark, gPage = ctx.gPage, lec = ctx.lec;
+    var minutes = minutesOf(ex, qs.length);
+    /* المستر بيشوف الامتحان كله مرة واحدة، والطالب حسب إعداد الامتحان */
+    var isTeacher = !!(window.AH && AH.isAdmin && AH.isAdmin());
+    var strict = (ex.strict !== false) && !isTeacher;
+    var shuffleOn = ex.shuffle !== false;
+    var rnd = mulberry32(hashStr(ctx.seed));
+    var clk = (window.AH && AH.clock) ? AH.clock : function (n) { var m = Math.floor(n / 60), r = n % 60; return m + ':' + (r < 10 ? '0' + r : r); };
+
+    /* الأسئلة والاختيارات: ترتيب مختلف لكل طالب ولكل محاولة */
+    var items = qs.map(function (q, qi) {
+      var opts = (q.options || []).map(function (o, oi) { return { text: String(o == null ? '' : o), oi: oi }; })
+        .filter(function (o) { return o.text.trim(); });
+      return { qi: qi, text: q.q, why: q.why, answer: +q.answer, options: opts };
+    });
+    if (shuffleOn) {
+      items = shuffled(items, rnd);
+      items.forEach(function (it) { it.options = shuffled(it.options, rnd); });
+    }
+
+    var answers = items.map(function () { return -1; });
+    var cur = 0, submitted = false;
+
+    /* الوقت: بنحفظ آخر ميعاد عشان التحديث ميرجّعش الوقت من الأول */
+    var storeKey = 'ah-exam-' + ex.id + '-' + ctx.attempt;
+    var deadline = 0;
+    if (strict) {
+      try { var sv = parseInt(localStorage.getItem(storeKey), 10); if (sv > 0) deadline = sv; } catch (e) {}
+      if (!deadline) {
+        deadline = Date.now() + minutes * 60000;
+        try { localStorage.setItem(storeKey, String(deadline)); } catch (e) {}
+      }
+    }
+
+    page.innerHTML =
+      (new URLSearchParams(location.search).get('lec')
+        ? '<div class="exam-gate-note"><b>امتحن الأول.</b> المحاضرة مش هتفتح غير لما تعدّي الامتحان ده — والنجاح من <bdi>' + passMark + '%</bdi>.</div>'
+        : '') +
+      '<div class="crumbs"><a href="index.html">الرئيسية</a><span>/</span>' +
+      '<a href="' + gPage + '">' + GRADE_LABEL[ctx.exGrade] + '</a><span>/</span>' +
+      '<span style="opacity:1;color:var(--muted)">' + esc(ex.title || 'امتحان') + '</span></div>' +
+      '<div class="lec-head"><span class="num big">01<small>EXAM</small></span>' +
+      '<div><h1>' + esc(ex.title || 'امتحان') + '</h1>' +
+      (ex.desc ? '<p class="lead">' + esc(ex.desc) + '</p>' : '') +
+      '<div class="meta"><span>' + items.length + (items.length === 1 ? ' سؤال' : ' أسئلة') +
+      ' · النجاح من <bdi>' + passMark + '%</bdi> · ' + minutes + ' دقيقة</span>' +
+      (lec ? '<a class="tag" href="lecture.html?id=' + encodeURIComponent(lec.id) + '">' + ICON.book + ' ' + esc(lec.title || 'المحاضرة') + '</a>' : '') +
+      '</div></div></div>' +
+      '<div id="examResult"></div>' +
+      '<div id="qWrap"' + (strict ? '' : ' class="q-list"') + '></div>' +
+      (strict
+        ? '<div class="q-nav">' +
+          '<button class="btn btn-ghost" type="button" id="qPrev">السابق</button>' +
+          '<div class="q-dots" id="qDots"></div>' +
+          '<button class="btn btn-gold" type="button" id="qNext">التالي</button>' +
+          '</div>' +
+          '<p class="q-hint">سؤال واحد في الصفحة — الوقت بيعد، وترتيب الأسئلة والاختيارات مختلف لكل طالب.</p>'
+        : (isTeacher ? '<p class="q-hint">إنت المستر — شايف الامتحان كله مرة واحدة.</p>' : ''));
+
+    var qWrap = $('#qWrap'), dots = $('#qDots'), prog = null, timerEl = null;
+
+    var bar = document.createElement('div');
+    bar.className = 'exam-bar';
+    bar.innerHTML = '<div class="wrap"><div class="exam-bar-in">' +
+      (strict ? '<span class="exam-timer" id="examTimer">—</span>' : '') +
+      '<span class="exam-prog" id="examProg">جاوبت 0 من ' + items.length + '</span>' +
+      '<button class="btn btn-gold" id="examSubmit" type="button">سلّم الامتحان</button>' +
+      '</div></div>';
+    document.body.appendChild(bar);
+    document.body.classList.add('has-bar');
+    prog = $('#examProg');
+    timerEl = $('#examTimer');
+
+    function answeredCount() { return answers.filter(function (a) { return a >= 0; }).length; }
+    function updateProg() {
+      var n = answeredCount();
+      if (prog) {
+        prog.textContent = 'جاوبت ' + n + ' من ' + items.length;
+        prog.classList.toggle('done', n === items.length);
+      }
+    }
+    function paintDots() {
+      if (!dots) return;
+      dots.innerHTML = items.map(function (it, k) {
+        var cls = 'q-dot' + (answers[k] >= 0 ? ' done' : '') + (k === cur ? ' cur' : '');
+        return '<button type="button" class="' + cls + '" data-jump="' + k + '">' + (k + 1) + '</button>';
+      }).join('');
+    }
+    function renderQ(n) {
+      cur = Math.max(0, Math.min(items.length - 1, n));
+      var it = items[cur];
+      qWrap.innerHTML = '<div class="qcard" data-q="' + cur + '">' +
+        '<div class="qtop"><span class="qn">' + pad(cur + 1) + '</span>' +
+        '<div class="qt">' + esc(it.text) + '</div></div>' +
+        '<div class="opts">' + it.options.map(function (o) {
+          return '<button class="opt' + (answers[cur] === o.oi ? ' sel' : '') + '" type="button" data-opt="' + o.oi + '">' +
+            '<span class="mk"><i></i></span><span class="ot">' + esc(o.text) + '</span></button>';
+        }).join('') + '</div></div>';
+      var pv = $('#qPrev'), nx = $('#qNext');
+      if (pv) pv.disabled = cur === 0;
+      if (nx) {
+        nx.disabled = cur === items.length - 1;
+        nx.textContent = cur === items.length - 1 ? 'آخر سؤال' : 'التالي';
+      }
+      paintDots();
+    }
+
+    qWrap.addEventListener('click', function (ev) {
+      var btn = ev.target.closest ? ev.target.closest('.opt') : null;
+      if (!btn || submitted) return;
+      var card = btn.closest ? btn.closest('.qcard') : null;
+      var k = card ? +card.getAttribute('data-q') : cur;
+      answers[k] = +btn.getAttribute('data-opt');
+      Array.prototype.forEach.call((card || qWrap).querySelectorAll('.opt'), function (b) {
+        b.classList.toggle('sel', b === btn);
+      });
+      paintDots(); updateProg();
+    });
+    if (dots) {
+      dots.addEventListener('click', function (ev) {
+        var b = ev.target.closest ? ev.target.closest('[data-jump]') : null;
+        if (!b || submitted) return;
+        renderQ(+b.getAttribute('data-jump'));
+      });
+    }
+    var pvBtn = $('#qPrev'), nxBtn = $('#qNext');
+    if (pvBtn) pvBtn.addEventListener('click', function () { renderQ(cur - 1); });
+    if (nxBtn) nxBtn.addEventListener('click', function () { renderQ(cur + 1); });
+
+    function tick() {
+      var left = Math.max(0, Math.floor((deadline - Date.now()) / 1000));
+      if (timerEl) {
+        timerEl.textContent = 'فاضل ' + clk(left);
+        timerEl.classList.toggle('warn', left <= 60);
+      }
+      if (left <= 0) {
+        clearInterval(tid);
+        if (!submitted) { submitted = true; grade(true); }
+      }
+    }
+    var tid = strict ? setInterval(tick, 1000) : 0;
+
+    var submitBtn = $('#examSubmit');
+    if (submitBtn) {
+      submitBtn.addEventListener('click', function () {
+        if (submitted) return;
+        var left = answers.filter(function (a) { return a < 0; }).length;
+        if (left && !confirm('فيه ' + left + ' سؤال مش متجاوب. تسلّم كده؟')) return;
+        submitted = true;
+        grade(false);
+      });
+    }
+
+    function optText(it, oi) {
+      var out = '';
+      it.options.forEach(function (o) { if (o.oi === oi) out = o.text; });
+      return out;
+    }
+
+    function grade(auto) {
+      clearInterval(tid);
+      var correct = 0;
+      var review = items.map(function (it, k) {
+        var chosen = answers[k];
+        var ok = chosen === it.answer;
+        if (ok) correct++;
+        return '<div class="qcard ' + (ok ? 'is-right' : 'is-wrong') + '">' +
+          '<div class="qtop"><span class="qn">' + pad(k + 1) + '</span>' +
+          '<div class="qt">' + esc(it.text) + '</div></div>' +
+          '<div class="opts">' + it.options.map(function (o) {
+            var cls = o.oi === it.answer ? ' right' : (o.oi === chosen ? ' wrong' : '');
+            return '<button class="opt' + cls + '" type="button" disabled>' +
+              '<span class="mk"><i></i></span><span class="ot">' + esc(o.text) + '</span></button>';
+          }).join('') + '</div>' +
+          '<div class="qnote ' + (ok ? 'ok' : 'no') + '"><b>' + (ok ? ICON.check + ' صح' : ICON.x + ' غلط') + '</b>' +
+          (ok ? '' : '<span>' + (chosen < 0 ? 'مش متجاوب — ' : '') + 'الإجابة الصح: ' + esc(optText(it, it.answer)) + '</span>') +
+          (it.why ? '<em>' + esc(it.why) + '</em>' : '') +
+          '</div></div>';
+      }).join('');
+
+      var total = items.length, pct = Math.round((correct / total) * 100);
+      var passed = pct >= passMark;
+      var msg = pct >= 90 ? 'ممتاز! كده تمام.'
+        : pct >= 75 ? 'حلو جدًا. راجع اللي غلط وهتلاقيه واخد علامة.'
+        : pct >= 50 ? 'مقبول، بس محتاج تراجع المحاضرة تاني.'
+        : 'راجع المحاضرة والملف تاني، وبعدين حل الامتحان من أول وجديد.';
+      var res = $('#examResult');
+      var lecHref = ex.lecture ? ('lecture.html?id=' + encodeURIComponent(ex.lecture)) : '';
+      res.innerHTML = '<div class="result ' + (pct >= 75 ? 'good' : pct >= 50 ? 'mid' : 'low') + '">' +
+        '<span class="en">' + (auto ? 'Time is up' : 'Your score') + '</span>' +
+        '<div class="score">' + correct + '<span>/' + total + '</span></div>' +
+        '<div class="pct">' + pct + '%</div>' +
+        '<p class="rpass ' + (passed ? 'ok' : 'no') + '">' +
+        (passed
+          ? (ICON.check + ' عدّيت — النجاح من <bdi>' + passMark + '%</bdi>' + (lecHref ? ' والمحاضرة اتفتحت.' : '.'))
+          : (ICON.x + ' لسه محتاج <bdi>' + passMark + '%</bdi>' + (lecHref ? ' عشان تفتح المحاضرة.' : '') + ' جرّب تاني.')) +
+        '</p>' +
+        '<p class="rmsg">' + esc(auto ? 'خلص وقت الامتحان، واتسلّم اللي اتجاوب.' : msg) + '</p>' +
+        '<p class="rsaved" id="examSaved"></p>' +
+        '<div class="racts">' +
+        (passed && lecHref ? '<a class="chip solid" href="' + lecHref + '">افتح المحاضرة</a>' : '') +
+        '<button class="btn btn-ghost" type="button" id="examAgain">حل تاني</button>' +
+        '<a class="chip" href="' + gPage + '">امتحانات الصف</a></div>' +
+        '</div>';
+
+      qWrap.innerHTML = '<div class="q-review">' + review + '</div>';
+      var nav = $('.q-nav'); if (nav && nav.parentNode) nav.parentNode.removeChild(nav);
+      var hint = $('.q-hint'); if (hint && hint.parentNode) hint.parentNode.removeChild(hint);
+
+      if (bar.parentNode) bar.parentNode.removeChild(bar);
+      document.body.classList.remove('has-bar');
+      try { localStorage.removeItem(storeKey); } catch (e) {}
+      res.scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+      var again = $('#examAgain');
+      if (again) again.addEventListener('click', function () { location.reload(); });
+
+      var saved = $('#examSaved');
+      if (window.AH && AH.recordExam && AH.enabled && AH.enabled() && AH.isApproved() && !AH.isAdmin()) {
+        if (saved) { saved.className = 'rsaved'; saved.textContent = 'بنسجل درجتك…'; }
+        AH.recordExam({
+          examId: ex.id, examTitle: ex.title || '', correct: correct, total: total, startedAt: ctx.startedAt
+        }).then(function () {
+          if (saved) { saved.className = 'rsaved ok'; saved.textContent = 'درجتك اتسجلت عند المستر.'; }
+        }).catch(function (e) {
+          if (saved) {
+            saved.className = 'rsaved warn';
+            saved.textContent = (e && e.code === 'permission-denied')
+              ? 'مش قادر أسجل الدرجة — حسابك مش متوافق عليه.'
+              : 'مش قادر أسجل الدرجة — اتأكد من النت وجرّب تاني.';
+          }
+        });
+      } else if (saved) {
+        saved.style.display = 'none';
+      }
+    }
+
+    function renderAll() {
+      qWrap.innerHTML = items.map(function (it, k) {
+        return '<div class="qcard" data-q="' + k + '">' +
+          '<div class="qtop"><span class="qn">' + pad(k + 1) + '</span>' +
+          '<div class="qt">' + esc(it.text) + '</div></div>' +
+          '<div class="opts">' + it.options.map(function (o) {
+            return '<button class="opt' + (answers[k] === o.oi ? ' sel' : '') + '" type="button" data-opt="' + o.oi + '">' +
+              '<span class="mk"><i></i></span><span class="ot">' + esc(o.text) + '</span></button>';
+          }).join('') + '</div></div>';
+      }).join('');
+    }
+
+    if (strict) { renderQ(0); tick(); }
+    else { renderAll(); }
+    updateProg();
   }
 
   document.addEventListener('DOMContentLoaded', function () {

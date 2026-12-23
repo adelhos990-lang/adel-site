@@ -406,3 +406,56 @@ reading order.
   `html[data-theme="dark"]`.
 - Nothing else moves: the lit copy is absolutely positioned, so the paragraph
   keeps exactly the same height and line breaks.
+
+### Exam protection (v20)
+
+`exam.html` loads `exam-lock.js`, which works on that page only:
+
+- no text selection, no copy/cut, no right-click or long-press menu, no drag
+- Ctrl/Cmd + C, X, A, P, S, U are swallowed
+- printing and "save as PDF" produce a blank page with a notice
+- the page blurs when the tab loses focus or the app goes to the background
+- a faint watermark with the student's name and email sits over the page
+- on Windows Chrome, PrintScreen clears the clipboard
+
+Per exam, in `admin.html` → `الامتحانات`:
+
+- **`سؤال واحد في الصفحة + وقت`** (`strict`, on by default): one question at a
+  time with previous/next and a numbered strip, a countdown that defaults to one
+  minute per question (`minutes` overrides it), and an automatic submit when it
+  reaches zero. The deadline is kept in `localStorage`, so reloading does not
+  restart the clock.
+- **`ترتيب مختلف لكل طالب`** (`shuffle`, on by default): question order and
+  option order come from a seeded shuffle of the student id + exam id + attempt
+  number, so a reload keeps the same paper and a retake gets a new one.
+- The teacher's own account always sees the whole exam at once, with no timer.
+
+What it cannot do: a phone screenshot, a second phone photographing the screen,
+the browser console, and `exams.json` itself, which is a public file in a public
+repo. The blocks stop copying and make a screenshot of one question useless
+(the next student sees a different order), but they are not a wall.
+
+
+### Exam questions in Firestore (v21)
+
+`exams.json` now carries only the exam metadata (id, title, grade, lecture,
+desc, pass, minutes, strict, shuffle, qCount). The questions themselves live in
+Firestore at `exams/{id}`, readable by approved students only and writable by the
+admin only:
+
+```
+match /exams/{examId} {
+  allow get: if isApproved();
+  allow list: if isAdmin();
+  allow write: if isAdmin();
+}
+```
+
+- The exam page reads the doc and merges it over the metadata, so a student
+  only ever gets the questions after signing in and being approved.
+- The admin page loads the docs on sign-in, so editing works exactly as before.
+- `admin.html` -> `الطلاب` -> `تأمين المحتوى` -> `انقل أسئلة الامتحانات للفايربيز`
+  moves every existing exam into Firestore in one click and rewrites
+  `exams.json` without the questions.
+- If the Firestore write fails, the questions stay in `exams.json` so nothing is
+  lost.

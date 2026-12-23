@@ -328,6 +328,7 @@
     return loadJSON('exams.json').then(function (d) {
       var mine = (d.exams || []).filter(function (x) {
         if (!x || String(x.lecture || '') !== String(l.id || '')) return false;
+        if (+x.qCount > 0) return true;
         return (x.questions || []).some(function (q) { return q && String(q.q || '').trim(); });
       });
       if (!mine.length) return true;

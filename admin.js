@@ -161,6 +161,33 @@
   }
 
   /* ---------- data ---------- */
+  /* أسئلة الامتحانات بقت في الفايربيز — بنجيبها ونحطها على الامتحانات */
+  var examDocs = {};
+  function mergeExamDocs() {
+    if (!(window.AH && AH.listExams && AH.enabled && AH.enabled() && AH.isAdmin())) return Promise.resolve(0);
+    return AH.listExams().then(function (docs) {
+      examDocs = {};
+      docs.forEach(function (d) { examDocs[String(d.id)] = d; });
+      var n = 0;
+      state.exams.forEach(function (x) {
+        var d = examDocs[String(x.id)];
+        if (d && d.questions) { x.questions = d.questions; x._q = true; n++; }
+      });
+      if (n) renderExams();
+      return n;
+    }).catch(function () { return 0; });
+  }
+
+  function jsonSafe(list) {
+    return list.map(function (x) {
+      var o = Object.assign({}, x);
+      o.qCount = (o.questions || []).length || +o.qCount || 0;
+      delete o.questions;
+      delete o._q;
+      return o;
+    });
+  }
+
   function loadAll() {
     return Promise.all([getFile('lectures.json'), getFile('site.json'), getFile('exams.json')]).then(function (r) {
       state.lectures = r[0] ? (JSON.parse(r[0].text).lectures || []) : [];
@@ -169,6 +196,7 @@
       renderLectures(); fillSettings(); fillLectureSelect(); renderExams();
       if (!state.qs.length) state.qs = [blankQ()];
       renderQs();
+      mergeExamDocs();
     }).catch(function (e) { toast(e.message || 'مش قادر أقرأ ملفات الموقع.', 'err'); });
   }
 
@@ -635,7 +663,11 @@
       return '<div class="item"><div class="n">' + (i + 1 < 10 ? '0' : '') + (i + 1) + '</div>' +
         '<div class="t"><b>' + esc(x.title || 'بدون عنوان') + '</b><span>' +
         GRADE_LABEL[gradeOf(x)] + ' · ' + n + (n === 1 ? ' سؤال' : ' أسئلة') +
-        ' · النجاح <bdi>' + (x.pass == null ? 50 : x.pass) + '%</bdi>' + (x.lecture ? ' · مرتبط بمحاضرة' : '') + '</span></div>' +
+        ' · النجاح <bdi>' + (x.pass == null ? 50 : x.pass) + '%</bdi>' +
+        (x.minutes ? ' · ' + x.minutes + ' دقيقة' : '') +
+        (x.shuffle === false ? '' : ' · لخبطة') +
+        (x.strict === false ? ' · كل الأسئلة مرة واحدة' : ' · سؤال واحد + وقت') +
+        (x.lecture ? ' · مرتبط بمحاضرة' : '') + '</span></div>' +
         '<div class="ops">' +
         '<a class="btn btn-ghost btn-sm" href="exam.html?id=' + encodeURIComponent(x.id || '') + '" target="_blank" rel="noopener">معاينة</a>' +
         '<button class="btn btn-ghost btn-sm" data-exedit="' + i + '">تعديل</button>' +
@@ -711,6 +743,9 @@
     var f = $('#exForm'); if (f) f.reset();
     $('#eGrade').value = 'three';
     var ep0 = $('#ePass'); if (ep0) ep0.value = 50;
+    var em0 = $('#eMinutes'); if (em0) em0.value = '';
+    var es0 = $('#eShuffle'); if (es0) es0.checked = true;
+    var et0 = $('#eStrict'); if (et0) et0.checked = true;
     $('#exFormTitle').textContent = 'إضافة امتحان جديد';
     $('#eSave').textContent = 'حفظ الامتحان';
     $('#eCancel').classList.add('hidden');
@@ -719,10 +754,17 @@
 
   function editExam(i) {
     var x = state.exams[i];
+    if (!x._q && !(x.questions || []).length && +x.qCount > 0) {
+      toast('أسئلة الامتحان ده في الفايربيز — سجّل دخول المستر من تاب «الطلاب» الأول.', 'err');
+      return;
+    }
     state.editingExam = i;
     $('#eTitle').value = x.title || '';
     $('#eDesc').value = x.desc || '';
     var ep = $('#ePass'); if (ep) ep.value = (x.pass == null ? 50 : x.pass);
+    var em = $('#eMinutes'); if (em) em.value = (x.minutes == null ? '' : x.minutes);
+    var es = $('#eShuffle'); if (es) es.checked = (x.shuffle !== false);
+    var et = $('#eStrict'); if (et) et.checked = (x.strict !== false);
     fillLectureSelect();
     $('#eLecture').value = x.lecture || '';
     $('#eGrade').value = gradeOf(x);
@@ -831,6 +873,10 @@
       item.grade = $('#eGrade').value === 'two' ? 'two' : 'three';
       var pv = parseInt(($('#ePass') || {}).value, 10);
       item.pass = isNaN(pv) ? 50 : Math.max(0, Math.min(100, pv));
+      var mv = parseInt(($('#eMinutes') || {}).value, 10);
+      if (mv > 0) item.minutes = Math.max(1, Math.min(240, mv)); else delete item.minutes;
+      item.shuffle = !($('#eShuffle') && $('#eShuffle').checked === false);
+      item.strict = !($('#eStrict') && $('#eStrict').checked === false);
       item.questions = cleaned;
       if (idx != null) arr[idx] = item; else arr.push(item);
 
@@ -838,7 +884,20 @@
       btn.disabled = true; btn.innerHTML = '<span class="spin"></span> بنحفظ…';
       $('#eProg').classList.remove('hidden');
       $('#eProg i').style.width = '55%';
-      saveJSON('exams.json', { exams: arr }, (idx != null ? 'تعديل امتحان: ' : 'إضافة امتحان: ') + title)
+      var canFs = !!(window.AH && AH.saveExamDoc && AH.enabled && AH.enabled() && AH.isAdmin());
+      if (canFs) item._q = true;
+      var fsOK = true;
+      var pre = Promise.resolve();
+      if (canFs) {
+        pre = AH.saveExamDoc(item.id, Object.assign({}, item, { qCount: cleaned.length })).catch(function () {
+          fsOK = false;
+          toast('مش قادر أحفظ الأسئلة في الفايربيز — هتتحفظ في الملف العام.', 'err');
+        });
+      }
+      pre.then(function () {
+        var payload = (canFs && fsOK) ? jsonSafe(arr) : arr;
+        return saveJSON('exams.json', { exams: payload }, (idx != null ? 'تعديل امتحان: ' : 'إضافة امتحان: ') + title);
+      })
         .then(function () {
           $('#eProg i').style.width = '100%';
           setTimeout(function () { $('#eProg').classList.add('hidden'); $('#eProg i').style.width = '0'; }, 700);
@@ -860,7 +919,9 @@
     getFile: function (p) { return getFile(p); },
     saveJSON: function (p, o, m) { return saveJSON(p, o, m); },
     toast: toast,
-    cfg: function () { return CFG; }
+    cfg: function () { return CFG; },
+    mergeExams: function () { return mergeExamDocs(); },
+    reloadExams: function () { return loadAll(); }
   };
 
   function init() {
@@ -1075,6 +1136,67 @@
     }).catch(function () { if (note) note.textContent = 'مش قادر أقرأ lectures.json.'; });
   }
 
+  function countExamDocs() {
+    var note = el('stSecureExamsNote');
+    var A = window.AH_ADMIN;
+    if (!note) return;
+    if (!A || !A.cfg()) { note.textContent = 'سجّل دخول GitHub الأول (من تاب المحاضرات).'; return; }
+    if (!(AH.listExams)) { note.textContent = ''; return; }
+    note.textContent = 'بشوف الامتحانات…';
+    A.getFile('exams.json').then(function (f) {
+      if (!f) { note.textContent = 'مفيش exams.json.'; return; }
+      var list = (JSON.parse(f.text).exams) || [];
+      var open = list.filter(function (x) { return (x.questions || []).length; }).length;
+      note.className = 'note';
+      note.textContent = open
+        ? ('فيه ' + open + ' امتحان أسئلته لسه في الملف العام. دوس الزرار مرة واحدة.')
+        : 'تمام — أسئلة كل الامتحانات بقت في الفايربيز.';
+    }).catch(function () { note.textContent = 'مش قادر أقرأ exams.json.'; });
+  }
+
+  function secureExamQuestions() {
+    var A = window.AH_ADMIN;
+    if (!A || !A.cfg()) { AH_ADMIN.toast('سجّل دخول GitHub الأول.', 'err'); return; }
+    if (!(window.AH && AH.saveExamDoc && AH.enabled && AH.enabled() && AH.isAdmin())) {
+      AH_ADMIN.toast('سجّل دخول المستر الأول (فوق في نفس الصفحة).', 'err'); return;
+    }
+    if (!confirm('هننقل أسئلة كل الامتحانات للفايربيز ونشيلها من الملف العام. نكمل؟')) return;
+    var note = el('stSecureExamsNote'), btn = el('stSecureExams');
+    if (btn) { btn.disabled = true; btn.textContent = 'بنقل…'; }
+    if (note) { note.className = 'note'; note.textContent = 'بجيب الامتحانات…'; }
+    var moved = 0, empty = 0;
+    A.getFile('exams.json').then(function (f) {
+      if (!f) throw new Error('مفيش exams.json في الريبو.');
+      var data = JSON.parse(f.text);
+      var list = data.exams || [];
+      var chain = Promise.resolve();
+      list.forEach(function (x) {
+        chain = chain.then(function () {
+          var qs = x.questions || [];
+          if (!qs.length) { empty++; x.qCount = +x.qCount || 0; return; }
+          if (note) note.textContent = 'بنقل: ' + (x.title || x.id) + '…';
+          return AH.saveExamDoc(x.id, x).then(function () {
+            moved++;
+            x.qCount = qs.length;
+            delete x.questions;
+          });
+        });
+      });
+      return chain.then(function () {
+        return A.saveJSON('exams.json', { exams: list }, 'نقل أسئلة الامتحانات للفايربيز');
+      });
+    }).then(function () {
+      if (note) note.textContent = 'تم: ' + moved + ' امتحان اتأمّن' + (empty ? '، و' + empty + ' مفيش فيه أسئلة' : '') + '.';
+      AH_ADMIN.toast('تم ✓');
+      if (AH_ADMIN.reloadExams) AH_ADMIN.reloadExams();
+    }).catch(function (e) {
+      if (note) note.textContent = (e && e.message) || 'فشل.';
+      AH_ADMIN.toast((e && e.message) || 'فشل.', 'err');
+    }).then(function () {
+      if (btn) { btn.disabled = false; btn.textContent = 'انقل أسئلة الامتحانات للفايربيز'; }
+    });
+  }
+
   function secureVideos() {
     var A = window.AH_ADMIN;
     if (!A || !A.cfg()) { AH_ADMIN.toast('سجّل دخول GitHub الأول.', 'err'); return; }
@@ -1167,9 +1289,12 @@
     }
     pendingUnsub = AH.watchPending(renderPending);
     loadExams().then(loadStudents, loadStudents);
+    if (window.AH_ADMIN && AH_ADMIN.mergeExams) AH_ADMIN.mergeExams();
+    countExamDocs();
     var rl = el('stReload'); if (rl) rl.addEventListener('click', function () { loadStudents(true); countUnsecure(); });
     var all = el('stAll'); if (all) all.addEventListener('click', loadAll);
     var go = el('stSecureGo'); if (go) go.addEventListener('click', secureVideos);
+    var gx = el('stSecureExams'); if (gx) gx.addEventListener('click', secureExamQuestions);
     countUnsecure();
   }
 

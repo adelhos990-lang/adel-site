@@ -176,6 +176,14 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    /* ---------------- أسئلة الامتحانات (مش في الملف العام) ---------------- */
+    /* المتوافق عليه بس يقدر يقراها، والمستر بس اللي بيكتبها. */
+    match /exams/{examId} {
+      allow get: if isApproved();
+      allow list: if isAdmin();
+      allow write: if isAdmin();
+    }
+
     /* ---------------- لينكات الحصص (مش في الريبو العام) ---------------- */
     match /lectures/{lectureId} {
       /* المتوافق عليه بس. ولو الحصة بالأكواد، لازم يكون فتحها بكود —
