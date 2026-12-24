@@ -1,3 +1,16 @@
 {
-  "exams": []
+  "exams": [
+    {
+      "id": "exam-1798149207576",
+      "title": "امتحان Lec.4 U2 P2 + Story",
+      "desc": "",
+      "lecture": "lec-1798096471480",
+      "grade": "three",
+      "pass": 50,
+      "minutes": 40,
+      "shuffle": true,
+      "strict": true,
+      "qCount": 30
+    }
+  ]
 }
