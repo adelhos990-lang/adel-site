@@ -484,3 +484,24 @@ body.has-bar{padding-bottom:92px}
   padding:7px 13px;border-radius:999px;white-space:nowrap}
 .exam-timer.warn{background:#FFEDE7;color:#C0432A}
 .q-review{display:grid;gap:12px}
+
+/* ---- ملفات المحاضرة (أكتر من PDF) ---- */
+.pdf-rows{display:flex;flex-direction:column;gap:10px}
+.pdf-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:var(--surface-2)}
+.pdf-ico{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;flex:0 0 auto;color:var(--teal);background:#fff}
+.pdf-ico svg{width:17px;height:17px}
+.pdf-nm{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1 1 160px}
+.pdf-nm b{font-size:14px;font-weight:700;line-height:1.4}
+.pdf-nm small{font-size:11px;color:var(--muted);direction:ltr;text-align:start;word-break:break-all}
+.pdf-acts{display:flex;gap:8px;flex-wrap:wrap;margin-inline-start:auto}
+.pdf-acts .chip{padding:8px 13px;font-size:12px}
+@media(max-width:520px){
+  .pdf-row{padding:11px 12px;gap:10px}
+  .pdf-acts{width:100%;margin-inline-start:0}
+  .pdf-acts .chip{flex:1 1 auto;justify-content:center}
+}
+.pdf-edit{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+.pdf-edit .prow{display:flex;align-items:center;gap:8px;flex-wrap:nowrap}
+.pdf-edit .pico{font-size:10.5px;font-weight:700;letter-spacing:.04em;color:var(--muted);background:var(--surface-2);border:1px solid var(--line);border-radius:999px;padding:4px 9px;flex:0 0 auto}
+.pdf-edit .pname{flex:1 1 auto;min-width:0;width:auto;margin:0}
+.pdf-edit .pdell{flex:0 0 auto}

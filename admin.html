@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Baloo+Bhaijaan+2:wght@600;700;800&family=Tajawal:wght@700;800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="admin.css?v=18">
+<link rel="stylesheet" href="admin.css?v=19">
 </head>
 <body>
 
@@ -63,7 +63,7 @@
     <div data-panel="lec">
       <div class="card">
         <h2 id="formTitle">إضافة محاضرة جديدة</h2>
-        <p class="hint">عنوان + أجزاء الحصة (فيديو) + ملف الـ PDF. المحاضرة بتنزل في القائمة بصفحتها على طول.</p>
+        <p class="hint">عنوان + أجزاء الحصة (فيديو) + ملفات الـ PDF. المحاضرة بتنزل في القائمة بصفحتها على طول.</p>
         <form id="lecForm">
           <label for="pGrade">الصف</label>
           <select id="pGrade">
@@ -92,9 +92,10 @@
           <button class="btn btn-ghost btn-sm" id="pAddPart" type="button" style="margin-top:10px">+ أضيف جزء</button>
           <label for="pDesc">وصف قصير (اختياري)</label>
           <textarea id="pDesc" placeholder="مثال: الشرح كامل + ملخص آخر الملف."></textarea>
-          <label for="pFile">ملف الـ PDF (أقصى حجم 25 ميجا)</label>
-          <input id="pFile" type="file" accept="application/pdf,.pdf">
-          <p class="note">لو بتعدّل محاضرة موجودة وسايب الملف فاضي، الملف القديم هيفضل زي ما هو.</p>
+          <label for="pFile">ملفات الـ PDF</label>
+          <input id="pFile" type="file" accept="application/pdf,.pdf" multiple>
+          <p class="note">تقدر تختار أكتر من ملف مرة واحدة (أقصى حجم 25 ميجا للملف). كل ملف بيظهر للطالب في سطر لوحده، بالاسم اللي تكتبه هنا، وجنبه زرار فتح وتحميل.</p>
+          <div id="pPdfs" class="pdf-edit"></div>
           <div class="progress hidden" id="pProg"><i></i></div>
           <div class="actions">
             <button class="btn btn-gold" id="pSave" type="submit">حفظ المحاضرة</button>

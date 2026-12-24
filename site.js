@@ -74,6 +74,33 @@
     return out;
   }
 
+  /* A lecture can hold several PDFs. Older lectures have a single `pdf`. */
+  function isPdfPath(p) { return /^[\w./-]+\.pdf$/i.test(String(p || '')); }
+  function pdfOf(l) {
+    var out = [], seen = {};
+    function push(name, path) {
+      path = String(path || '').trim();
+      if (!isPdfPath(path) || seen[path]) return;
+      seen[path] = 1;
+      out.push({ name: String(name || '').trim(), path: path });
+    }
+    var list = l && l.pdfs;
+    if (Object.prototype.toString.call(list) === '[object Array]') {
+      list.forEach(function (f) {
+        if (typeof f === 'string') push('', f);
+        else if (f) push(f.name, f.path || f.url || f.file);
+      });
+    }
+    push('', l && l.pdf);
+    return out;
+  }
+  function pdfName(f, n, total) {
+    return (f && f.name) || (total > 1 ? 'ملف ' + (n + 1) : 'ملف المحاضرة');
+  }
+  function fileLabel(path) {
+    return String(path || '').split('/').pop();
+  }
+
   /* ---- site settings ---- */
   function applySite() {
     loadJSON('site.json').then(function (s) {
@@ -134,7 +161,7 @@
     var items = [];
     var unlocks = {};
     function card(l, i) {
-      var parts = partsOf(l), hasPdf = /^[\w./-]+\.pdf$/i.test(String(l.pdf || ''));
+      var parts = partsOf(l), pdfs = pdfOf(l), hasPdf = pdfs.length > 0;
       var nParts = partCount(l);
       var coded = accessOf(l) === 'code';
       var openNow = coded && unlocks[String(l.id || '')];
@@ -148,7 +175,7 @@
         '<span class="meta">' + (l.date ? '<span>' + esc(fmtDate(l.date)) + '</span>' : '') +
         accessTag +
         (nParts ? '<span class="tag">' + ICON.play + ' ' + (nParts > 1 ? (nParts === 2 ? 'جزءان' : nParts + ' أجزاء') : 'حصة') + '</span>' : '') +
-        (hasPdf ? '<span class="tag">' + ICON.pdf + ' PDF</span>' : '') + '</span></span>' +
+        (hasPdf ? '<span class="tag">' + ICON.pdf + (pdfs.length > 1 ? ' <bdi>' + pdfs.length + '</bdi> PDF' : ' PDF') + '</span>' : '') + '</span></span>' +
         '<span class="chev">' + ICON.chev + '</span></a>';
     }
     function paint() {
@@ -358,7 +385,7 @@
         var parts = partsOf(src);
         var items = all.filter(function (x) { return gradeOf(x) === lg; });
         i = items.indexOf(l);
-        var hasPdf = /^[\w./-]+\.pdf$/i.test(String(l.pdf || ''));
+        var pdfs = pdfOf(l);
         document.title = (l.title || 'محاضرة') + ' | م. عادل حسام';
 
         var session = '';
@@ -390,15 +417,20 @@
         }
 
         var pdf = '';
-        if (hasPdf) {
-          pdf = '<div class="pdf-actions">' +
-            '<a class="chip solid" href="' + esc(l.pdf) + '" target="_blank" rel="noopener">' + ICON.eye + ' افتح الملف</a>' +
-            '<a class="chip" href="' + esc(l.pdf) + '" download>' + ICON.dl + ' تحميل</a></div>' +
-            (window.innerWidth >= 900
-              ? '<button class="pdf-open" id="pdfOpen" type="button" data-src="' + esc(l.pdf) + '">' +
-                '<span class="pdf-open-ico">' + ICON.pdf + '</span>' +
-                '<span>اعرض الملف هنا</span></button>'
-              : '');
+        if (pdfs.length) {
+          pdf = '<div class="pdf-rows">' + pdfs.map(function (f, fi) {
+            var nm = pdfName(f, fi, pdfs.length);
+            return '<div class="pdf-row">' +
+              '<span class="pdf-ico">' + ICON.pdf + '</span>' +
+              '<span class="pdf-nm"><b>' + esc(nm) + '</b><small>' + esc(fileLabel(f.path)) + '</small></span>' +
+              '<span class="pdf-acts">' +
+                (window.innerWidth >= 900
+                  ? '<button class="chip pdf-here" type="button" data-src="' + esc(f.path) + '">' + ICON.eye + ' اعرض هنا</button>'
+                  : '') +
+                '<a class="chip solid" href="' + esc(f.path) + '" target="_blank" rel="noopener">' + ICON.eye + ' افتح</a>' +
+                '<a class="chip" href="' + esc(f.path) + '" download>' + ICON.dl + ' تحميل</a>' +
+              '</span></div>';
+          }).join('') + '</div>';
         } else {
           pdf = '<div class="empty small"><h3>لسه مفيش ملف PDF</h3><p>هيترفع هنا مع المحاضرة.</p></div>';
         }
@@ -411,7 +443,7 @@
           host.innerHTML = '<section class="block"><div class="bhead"><span class="bico">' + ICON.exam + '</span>' +
             '<div><h2>امتحان المحاضرة</h2><span class="en">Quiz</span></div></div>' +
             '<div class="exam-chips">' + mine.map(function (x) {
-              var n = (x.questions || []).length;
+              var n = +x.qCount || (x.questions || []).length;
               return '<a class="chip solid" href="exam.html?id=' + encodeURIComponent(x.id) + '">' +
                 ICON.exam + ' <bdi>' + esc(x.title || 'امتحان') + '</bdi> · ' + n + ' أسئلة</a>';
             }).join('') + '</div></section>';
@@ -456,18 +488,24 @@
             });
           });
         }
-        var openBtn = $('#pdfOpen');
-        if (openBtn) {
-          openBtn.addEventListener('click', function () {
+        $$('.pdf-here').forEach(function (b) {
+          b.addEventListener('click', function () {
+            var row = b.closest('.pdf-row');
+            var openBox = row && row.nextElementSibling;
+            if (openBox && openBox.classList.contains('pdf-preview')) {
+              openBox.parentNode.removeChild(openBox);
+              return;
+            }
+            $$('.pdf-preview').forEach(function (x) { x.parentNode.removeChild(x); });
             var f = document.createElement('iframe');
-            f.src = openBtn.getAttribute('data-src');
+            f.src = b.getAttribute('data-src');
             f.title = 'معاينة الملف';
             var box = document.createElement('div');
             box.className = 'pdf-preview';
             box.appendChild(f);
-            openBtn.parentNode.replaceChild(box, openBtn);
+            row.parentNode.insertBefore(box, row.nextSibling);
           });
-        }
+        });
       });
   }
 

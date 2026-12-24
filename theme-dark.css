@@ -498,3 +498,10 @@ body.has-bar{padding-bottom:86px}
   padding:7px 13px;border-radius:999px;white-space:nowrap}
 .exam-timer.warn{background:rgba(248,113,113,.14);color:#F8A9A9}
 .q-review{display:grid;gap:12px}
+
+/* ---- ملفات المحاضرة (أكتر من PDF) ---- */
+.pdf-row{border-color:var(--line);background:rgba(255,255,255,.03)}
+.pdf-ico{color:var(--gold);background:rgba(242,200,121,.1);border:1px solid rgba(242,200,121,.28)}
+.pdf-ico svg{width:17px;height:17px}
+.pdf-nm b{color:var(--text)}
+.pdf-edit .pico{background:rgba(255,255,255,.05);border-color:var(--line);color:var(--muted)}

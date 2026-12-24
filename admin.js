@@ -3,7 +3,7 @@
   var KEY = 'ah-admin-cfg-v1';
   var API = 'https://api.github.com';
   var CFG = null;
-  var state = { lectures: [], site: null, editing: null, exams: [], editingExam: null, qs: [], codes: [], codesFor: null };
+  var state = { lectures: [], site: null, editing: null, exams: [], editingExam: null, qs: [], codes: [], codesFor: null, pdfs: [] };
 
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
@@ -54,6 +54,32 @@
   }
   function slug(s) {
     return String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
+  }
+
+  /* ---------- ملفات الـ PDF ---------- */
+  /* المحاضرة بقى ليها أكتر من ملف. القديمة ليها `pdf` واحد بس. */
+  function isPdfPath(p) { return /^[\w./-]+\.pdf$/i.test(String(p || '')); }
+  function pdfOf(l) {
+    var out = [], seen = {};
+    function push(name, path) {
+      path = String(path || '').trim();
+      if (!isPdfPath(path) || seen[path]) return;
+      seen[path] = 1;
+      out.push({ name: String(name || '').trim(), path: path });
+    }
+    var list = l && l.pdfs;
+    if (Object.prototype.toString.call(list) === '[object Array]') {
+      list.forEach(function (f) {
+        if (typeof f === 'string') push('', f);
+        else if (f) push(f.name, f.path || f.url || f.file);
+      });
+    }
+    push('', l && l.pdf);
+    return out;
+  }
+  function pdfDefaultName(f, n, total) {
+    if (f && f.file) return String(f.file.name || '').replace(/\.pdf$/i, '');
+    return (total > 1 ? 'ملف ' + (n + 1) : 'ملف المحاضرة');
   }
 
   /* ---------- GitHub ---------- */
@@ -251,6 +277,54 @@
     });
     return out;
   }
+  function renderPdfs() {
+    var box = $('#pPdfs');
+    if (!box) return;
+    if (!state.pdfs.length) {
+      box.innerHTML = '<p class="hint" style="margin:8px 0 0">مفيش ملفات مضافة. اختار ملف أو أكتر من فوق.</p>';
+      return;
+    }
+    box.innerHTML = state.pdfs.map(function (f, i) {
+      var label = f.file ? f.file.name : String(f.path || '').split('/').pop();
+      return '<div class="prow" data-i="' + i + '">' +
+        '<span class="pico">' + (f.file ? 'جديد' : 'PDF') + '</span>' +
+        '<input type="text" class="pname" value="' + esc(f.name || '') + '" placeholder="' + esc(label) + '">' +
+        '<button type="button" class="btn btn-danger btn-sm pdell">حذف</button></div>';
+    }).join('');
+    $$('.pname', box).forEach(function (inp) {
+      inp.addEventListener('input', function () {
+        var row = inp.closest('.prow');
+        var f = state.pdfs[+row.getAttribute('data-i')];
+        if (f) f.name = inp.value;
+      });
+    });
+    $$('.pdell', box).forEach(function (b) {
+      b.addEventListener('click', function () {
+        var row = b.closest('.prow');
+        var i = +row.getAttribute('data-i');
+        var f = state.pdfs[i];
+        if (!f) return;
+        if (!f.file && !confirm('هتشيل «' + (f.name || String(f.path).split('/').pop()) + '» من المحاضرة؟\nالملف نفسه بيفضل مرفوع، بس الطالب مش هيشوفه.')) return;
+        state.pdfs.splice(i, 1);
+        renderPdfs();
+      });
+    });
+  }
+  function wirePdfs() {
+    var inp = $('#pFile');
+    if (!inp) return;
+    inp.addEventListener('change', function () {
+      var files = Array.prototype.slice.call(inp.files || []);
+      files.forEach(function (f) {
+        if (!/\.pdf$/i.test(f.name)) { toast('«' + f.name + '» مش PDF.', 'err'); return; }
+        if (f.size > 25 * 1024 * 1024) { toast('«' + f.name + '» أكبر من 25 ميجا.', 'err'); return; }
+        state.pdfs.push({ name: '', file: f });
+      });
+      inp.value = '';
+      renderPdfs();
+    });
+  }
+
   function renderLectures() {
     var box = $('#lecList');
     if (!state.lectures.length) {
@@ -258,13 +332,13 @@
       return;
     }
     box.innerHTML = state.lectures.map(function (l, i) {
-      var hasPdf = !!l.pdf, nparts = partsOfLec(l).length || (+l.parts || 0);
+      var npdf = pdfOf(l).length, nparts = partsOfLec(l).length || (+l.parts || 0);
       var isCode = String(l.access || '') === 'code';
       return '<div class="item"><div class="n">' + (i + 1 < 10 ? '0' : '') + (i + 1) + '</div>' +
         '<div class="t"><b>' + esc(l.title || 'بدون عنوان') + (isCode ? ' <em class="badge wait">بالكود</em>' : '') + '</b><span>' +
         GRADE_LABEL[gradeOf(l)] + ' · ' + (l.date ? esc(arDate(l.date)) : 'بدون تاريخ') +
         (nparts ? (nparts > 1 ? ' · ' + nparts + ' أجزاء ✓' : ' · حصة ✓') : ' · مفيش لينك حصة') +
-        (hasPdf ? ' · PDF ✓' : ' · مفيش PDF') + '</span></div>' +
+        (npdf ? ' · ' + (npdf > 1 ? '<bdi>' + npdf + '</bdi> ملفات PDF ✓' : 'PDF ✓') : ' · مفيش PDF') + '</span></div>' +
         '<div class="ops">' +
         '<a class="btn btn-ghost btn-sm" href="lecture.html?id=' + encodeURIComponent(l.id || '') + '" target="_blank" rel="noopener">معاينة</a>' +
         '<button class="btn btn-ghost btn-sm" data-codes="' + i + '">الأكواد</button>' +
@@ -285,6 +359,7 @@
     state.editing = null;
     $('#lecForm').reset();
     renderParts([{ title: '', url: '' }]);
+    state.pdfs = []; renderPdfs();
     $('#pDate').value = todayISO();
     $('#pGrade').value = 'three';
     $('#pAccess').value = 'open';
@@ -302,6 +377,7 @@
     $('#pGrade').value = gradeOf(l);
     $('#pAccess').value = String(l.access || '') === 'code' ? 'code' : 'open';
     $('#pFile').value = '';
+    state.pdfs = pdfOf(l); renderPdfs();
     $('#formTitle').textContent = 'تعديل: ' + (l.title || 'محاضرة');
     $('#pCancel').classList.remove('hidden');
     $('#pSave').textContent = 'حفظ التعديل';
@@ -329,6 +405,7 @@
   }
   function wireForm() {
     $('#pCancel').addEventListener('click', resetForm);
+    wirePdfs();
     $('#pAddPart').addEventListener('click', function () { addPartRow({}); });
     $('#lecForm').addEventListener('submit', function (e) {
       e.preventDefault();
@@ -353,8 +430,13 @@
         return;
       }
 
-      var fileInput = $('#pFile'), file = fileInput.files && fileInput.files[0];
       var btn = $('#pSave'), idx = state.editing, arr = state.lectures.slice();
+      var picks = state.pdfs.filter(function (x) { return x.file; });
+      for (var k2 = 0; k2 < picks.length; k2++) {
+        if (picks[k2].file.size > 25 * 1024 * 1024) {
+          toast('«' + picks[k2].file.name + '» أكبر من 25 ميجا. صغّره وجرّب تاني.', 'err'); return;
+        }
+      }
       var item = idx != null ? Object.assign({}, arr[idx]) : { id: 'lec-' + Date.now() };
       item.title = title;
       item.desc = $('#pDesc').value.trim();
@@ -383,33 +465,40 @@
 
       btn.disabled = true; btn.innerHTML = '<span class="spin"></span> بنحفظ…';
       var chain = Promise.resolve();
-      if (file) {
-        if (file.size > 25 * 1024 * 1024) {
-          btn.disabled = false; btn.textContent = idx != null ? 'حفظ التعديل' : 'حفظ المحاضرة';
-          toast('الملف كبير (أكتر من 25 ميجا). صغّره وجرّب تاني.', 'err'); return;
-        }
-        if (!/\.pdf$/i.test(file.name)) {
-          btn.disabled = false; btn.textContent = idx != null ? 'حفظ التعديل' : 'حفظ المحاضرة';
-          toast('لازم ملف PDF.', 'err'); return;
-        }
-        chain = chain.then(function () {
-          $('#pProg').classList.remove('hidden');
-          $('#pProg i').style.width = '40%';
-          return file.arrayBuffer().then(function (buf) {
-            var num = idx != null ? idx + 1 : arr.length + 1;
-            var base = 'lec-' + (num < 10 ? '0' + num : num) + (slug(title) ? '-' + slug(title) : '');
-            var name = base + '.pdf', n = 2;
-            var others = arr.filter(function (x, i) { return x && x.pdf && i !== idx; })
-                            .map(function (x) { return x.pdf; });
-            while (others.indexOf(name) > -1) { name = base + '-' + (n++) + '.pdf'; }
-            var path = name;
-            return putFile(path, bufToB64(buf), 'رفع ملف: ' + title, null).then(function () {
-              $('#pProg i').style.width = '85%';
-              item.pdf = path;
-            });
-          });
+      chain = chain.then(function () {
+        var num = idx != null ? idx + 1 : arr.length + 1;
+        var base = 'lec-' + (num < 10 ? '0' + num : num) + (slug(title) ? '-' + slug(title) : '');
+        var used = {};
+        arr.forEach(function (x, i) {
+          if (!x || i === idx) return;
+          pdfOf(x).forEach(function (f) { used[f.path] = 1; });
         });
-      }
+        var out = [], i2 = 0;
+        function step() {
+          if (i2 >= state.pdfs.length) return Promise.resolve(out);
+          var f = state.pdfs[i2++];
+          if (!f.file) {
+            if (f.path) { used[f.path] = 1; out.push({ name: f.name || '', path: f.path }); }
+            return step();
+          }
+          var n2 = out.length + 1;
+          var name = base + (n2 > 1 ? '-' + n2 : '') + '.pdf', k3 = 2;
+          while (used[name]) { name = base + '-' + n2 + '-' + (k3++) + '.pdf'; }
+          used[name] = 1;
+          $('#pProg').classList.remove('hidden');
+          $('#pProg i').style.width = Math.round((i2 / (state.pdfs.length + 1)) * 80) + '%';
+          return f.file.arrayBuffer().then(function (buf) {
+            return putFile(name, bufToB64(buf), 'رفع ملف: ' + title, null);
+          }).then(function () {
+            out.push({ name: f.name || '', path: name });
+            return step();
+          });
+        }
+        return step().then(function (list) {
+          if (list.length) { item.pdfs = list; item.pdf = list[0].path; }
+          else { delete item.pdfs; delete item.pdf; }
+        });
+      });
       chain.then(function () {
         if (!media) return;
         return AH.saveLectureMedia(item.id, media).catch(function (e) {
