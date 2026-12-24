@@ -9,6 +9,31 @@
       "grade": "three",
       "access": "code",
       "parts": 2
+    },
+    {
+      "id": "lec-1798096471480",
+      "title": "Lec.4 U2 P2 + Story",
+      "desc": "",
+      "video": "",
+      "date": "2026-12-24",
+      "grade": "three",
+      "access": "code",
+      "parts": 0,
+      "pdfs": [
+        {
+          "name": "فايل الشرح",
+          "path": "lec-02-lec-4-u2-p2-story.pdf"
+        },
+        {
+          "name": "فايل الحل",
+          "path": "lec-02-lec-4-u2-p2-story-2.pdf"
+        },
+        {
+          "name": "فايل القصة بالاسالة",
+          "path": "lec-02-lec-4-u2-p2-story-3.pdf"
+        }
+      ],
+      "pdf": "lec-02-lec-4-u2-p2-story.pdf"
     }
   ]
 }
