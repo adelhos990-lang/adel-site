@@ -154,3 +154,32 @@ h2 .badge{margin-inline-start:6px;font-size:12px;padding:2px 10px}
 .pdf-edit .pname{flex:1 1 auto;min-width:0;width:auto!important;margin:0!important}
 .pdf-edit .pdell{flex:0 0 auto}
 @media(max-width:520px){.pdf-edit .pico{display:none}}
+
+
+/* ---- ورقة إجابة الامتحان ---- */
+.exam-row{cursor:pointer;align-items:center}
+.exam-row:hover .stu-k,.exam-row.open .stu-k{color:var(--gold-2)}
+.exam-row .caret{flex:0 0 auto;font-size:10px;color:var(--muted-2);transition:transform .18s;margin-inline-start:4px;min-width:10px}
+.exam-row.open .caret{transform:rotate(180deg)}
+.exam-row:focus-visible{outline:2px solid rgba(15,157,138,.45);outline-offset:2px;border-radius:8px}
+.stu-sheet{padding:2px 0 10px;border-bottom:1px solid var(--line)}
+.stu-sheet .note{margin:6px 0 10px;font-size:12px;color:var(--muted-2);line-height:1.7}
+.anslist{display:flex;flex-direction:column;gap:8px;margin-top:6px}
+.ansrow{position:relative;display:flex;flex-direction:column;gap:3px;padding:10px 12px;border:1px solid var(--line);
+  border-radius:12px;background:var(--panel-2);padding-inline-end:26px}
+.ansrow.is-no{background:#FFF5F1;border-color:rgba(184,65,42,.22)}
+.ansq{display:flex;gap:8px;align-items:flex-start;font-size:13px;font-weight:600;color:var(--text);line-height:1.65}
+.ansn{font-family:var(--font-en);font-size:10.5px;color:var(--muted-2);flex:0 0 auto;padding-top:3px}
+.ansa,.ansc{display:flex;gap:6px;font-size:12.5px;color:var(--muted);padding-inline-start:24px;flex-wrap:wrap;line-height:1.6}
+.ansa .k,.ansc .k{color:var(--muted-2);flex:0 0 auto}
+.ansa b{color:var(--text);font-weight:600}
+.ansrow.is-no .ansa b{color:var(--err)}
+.ansc b{color:var(--ok);font-weight:600}
+.ansa b.miss{color:var(--err)}
+.ansmark{position:absolute;top:9px;inset-inline-end:9px;font-size:13px;font-weight:700;line-height:1}
+.ansrow.is-ok .ansmark{color:var(--ok)}
+.ansrow.is-no .ansmark{color:var(--err)}
+@media(max-width:520px){
+  .ansrow{padding:9px 10px;padding-inline-end:24px}
+  .ansa,.ansc{padding-inline-start:0}
+}
