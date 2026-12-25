@@ -493,7 +493,9 @@
       correct: +info.correct || 0,
       total: +info.total || 0,
       startedAt: AH.stamp(info.startedAt || new Date()),
-      finishedAt: AH.serverTimestamp()
+      finishedAt: AH.serverTimestamp(),
+      /* ورقة إجابات الطالب: [{q, a, c, ok}] — المحاولات القديمة ملهاش الحقل ده */
+      answers: (Object.prototype.toString.call(info.answers) === '[object Array]') ? info.answers : []
     });
   };
 
