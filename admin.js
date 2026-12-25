@@ -1138,7 +1138,7 @@
   /* فتح وقفل ورقة الإجابة */
   function wireSheets(root) {
     if (!root) return;
-    $('.exam-row', root).forEach(function (row) {
+    $$('.exam-row', root).forEach(function (row) {
       function flip() {
         var sh = row.nextElementSibling;
         if (!sh || !sh.classList.contains('stu-sheet')) return;
