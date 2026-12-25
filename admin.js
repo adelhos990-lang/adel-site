@@ -1114,6 +1114,44 @@
     return v + ' جزء · ' + r + ' امتحان' + (u ? ' · ' + u + ' كود' : '');
   }
 
+  function hasSheet(x) {
+    return !!(x && x.answers && x.answers.length);
+  }
+  /* ورقة إجابة محاولة واحدة: كل سؤال، جاوب إيه، والصح إيه */
+  function sheetHTML(x) {
+    if (!hasSheet(x)) {
+      return '<p class="note">المحاولة دي اتسجلت قبل ما نبدأ نحفظ الإجابات، فمفيش تفاصيل لكل سؤال — الدرجة والوقت بس.</p>';
+    }
+    return '<div class="anslist">' + x.answers.map(function (a, i) {
+      var ok = !!(a && a.ok);
+      var ans = a && a.a ? String(a.a) : '';
+      return '<div class="ansrow ' + (ok ? 'is-ok' : 'is-no') + '">' +
+        '<div class="ansq"><span class="ansn">' + (i + 1 < 10 ? '0' : '') + (i + 1) + '</span>' +
+        '<span>' + esc((a && a.q) || '') + '</span></div>' +
+        '<div class="ansa"><span class="k">جاوب:</span>' +
+        (ans ? '<b>' + esc(ans) + '</b>' : '<b class="miss">مش متجاوب</b>') + '</div>' +
+        (ok ? '' : '<div class="ansc"><span class="k">الصح:</span><b>' + esc((a && a.c) || '') + '</b></div>') +
+        '<span class="ansmark">' + (ok ? '✓' : '✗') + '</span>' +
+        '</div>';
+    }).join('') + '</div>';
+  }
+  /* فتح وقفل ورقة الإجابة */
+  function wireSheets(root) {
+    if (!root) return;
+    $('.exam-row', root).forEach(function (row) {
+      function flip() {
+        var sh = row.nextElementSibling;
+        if (!sh || !sh.classList.contains('stu-sheet')) return;
+        sh.hidden = !sh.hidden;
+        row.classList.toggle('open', !sh.hidden);
+      }
+      row.addEventListener('click', flip);
+      row.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flip(); }
+      });
+    });
+  }
+
   function detailHTML(d) {
     var v = d.views || [], r = d.results || [], u = d.unlocks || [];
     var vh = v.length ? v.map(function (x) {
@@ -1129,12 +1167,15 @@
       var need = AH.passMark(exDef);
       var pct = (+x.total ? Math.round((+x.correct / +x.total) * 100) : 0);
       var okMark = pct >= need;
-      return '<div class="stu-row"><span class="stu-k">' + esc(x.examTitle || x.examId || 'امتحان') +
+      return '<div class="stu-row exam-row" role="button" tabindex="0">' +
+        '<span class="stu-k">' + esc(x.examTitle || x.examId || 'امتحان') +
         ' <span class="badge ' + (okMark ? 'ok' : 'wait') + '">' + (okMark ? 'عدّى' : 'لسه <bdi>' + need + '%</bdi>') + '</span></span>' +
         '<span class="stu-v"><b>' + (+x.correct || 0) + '/' + (+x.total || 0) + '</b>' +
         ' · بدأ ' + esc(AH.fmtClock(x.startedAt)) + ' · خلّص ' + esc(AH.fmtClock(x.finishedAt)) +
         (dur != null ? ' · ' + esc(AH.fmtMinutes(dur)) : '') +
-        ' · ' + esc(AH.fmtDay(x.finishedAt)) + '</span></div>';
+        ' · ' + esc(AH.fmtDay(x.finishedAt)) + '</span>' +
+        '<span class="caret">' + (hasSheet(x) ? '▾' : '') + '</span></div>' +
+        '<div class="stu-sheet" hidden>' + sheetHTML(x) + '</div>';
     }).join('') : '<p class="note">لسه محلش أي امتحان.</p>';
     var uh = u.length ? u.map(function (x) {
       return '<div class="stu-row"><span class="stu-k">' + esc(x.lectureTitle || x.lectureId || 'محاضرة') +
@@ -1152,11 +1193,12 @@
     if (!body) return;
     if (!body.hidden) { body.hidden = true; stu.classList.remove('open'); return; }
     body.hidden = false; stu.classList.add('open');
-    if (loaded[uid]) { body.innerHTML = detailHTML(loaded[uid]); return; }
+    if (loaded[uid]) { body.innerHTML = detailHTML(loaded[uid]); wireSheets(body); return; }
     body.innerHTML = '<p class="note">بجيب البيانات…</p>';
     AH.studentData(uid).then(function (d) {
       loaded[uid] = d;
       body.innerHTML = detailHTML(d);
+      wireSheets(body);
       var sum = stu.querySelector('[data-sum]');
       if (sum) sum.textContent = summary(d);
     }).catch(function () {
@@ -1195,7 +1237,7 @@
         var stu = $('.stu[data-uid="' + u.uid + '"]');
         if (stu) {
           var body = stu.querySelector('.stu-body');
-          if (body && !body.hidden) body.innerHTML = detailHTML(d);
+          if (body && !body.hidden) { body.innerHTML = detailHTML(d); wireSheets(body); }
           var sum = stu.querySelector('[data-sum]');
           if (sum) sum.textContent = summary(d);
         }
