@@ -415,8 +415,20 @@
       var saved = $('#examSaved');
       if (window.AH && AH.recordExam && AH.enabled && AH.enabled() && AH.isApproved() && !AH.isAdmin()) {
         if (saved) { saved.className = 'rsaved'; saved.textContent = 'بنسجل درجتك…'; }
+        /* ورقة الإجابات: كل سؤال، جاوب إيه، والصح إيه — بالنص مش بالأرقام
+           عشان تفضل صح حتى لو أسئلة الامتحان اتغيرت بعدين */
+        var sheet = items.map(function (it, k) {
+          var chosen = answers[k];
+          return {
+            q: String(it.text || ''),
+            a: chosen >= 0 ? optText(it, chosen) : '',
+            c: optText(it, it.answer),
+            ok: chosen === it.answer
+          };
+        });
         AH.recordExam({
-          examId: ex.id, examTitle: ex.title || '', correct: correct, total: total, startedAt: ctx.startedAt
+          examId: ex.id, examTitle: ex.title || '', correct: correct, total: total, startedAt: ctx.startedAt,
+          answers: sheet
         }).then(function () {
           if (saved) { saved.className = 'rsaved ok'; saved.textContent = 'درجتك اتسجلت عند المستر.'; }
         }).catch(function (e) {
