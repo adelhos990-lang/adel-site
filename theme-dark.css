@@ -505,3 +505,19 @@ body.has-bar{padding-bottom:86px}
 .pdf-ico svg{width:17px;height:17px}
 .pdf-nm b{color:var(--text)}
 .pdf-edit .pico{background:rgba(255,255,255,.05);border-color:var(--line);color:var(--muted)}
+
+/* ---- صفحة تقدمي ---- */
+.prog-link{color:var(--gold);background:rgba(242,200,121,.12);border-color:rgba(242,200,121,.3)}
+.prog-link:hover{background:rgba(242,200,121,.2);color:var(--gold)}
+.pstat{background:rgba(255,255,255,.04);border-color:var(--line);box-shadow:none}
+.pstat b{color:var(--gold)}
+.pstat span{color:var(--muted)}
+.prog-row{background:rgba(255,255,255,.03);border-color:var(--line)}
+.prog-t{color:var(--text)}
+.prog-t:hover{color:var(--gold)}
+.prog-meta{color:var(--muted)}
+.prog-meta .pe{color:var(--gold)}
+.pex{background:rgba(255,255,255,.04);border-color:var(--line);color:var(--muted)}
+.pex.ok{background:rgba(15,157,138,.12);border-color:rgba(15,157,138,.35);color:#8FE3D2}
+.pex.no{background:rgba(184,66,42,.14);border-color:rgba(184,66,42,.35);color:#F0A794}
+.pe-ico{background:rgba(242,200,121,.12);color:var(--gold)}
