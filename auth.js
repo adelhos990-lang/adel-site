@@ -39,6 +39,7 @@
   };
   AH.isApproved = function () { return AH.isAdmin() || state.status === 'approved'; };
   AH.uid = function () { return state.user ? state.user.uid : ''; };
+  AH.profile = function () { return state.profile || null; };
   AH.enabled = function () { return !!(AH.db && AH.auth); };
   AH.signedOut = function () { return !state.user; };
 
@@ -234,7 +235,26 @@
       }
     });
   }
-  AH.on(paintChips);
+  /* لينك «تقدمي» في الهيدر — للطالب المتوافق عليه بس، ومش للمستر */
+  function paintProgressLink() {
+    var nav = document.querySelector('.topnav');
+    if (!nav) return;
+    var link = nav.querySelector('[data-progress-link]');
+    var want = !!(window.AH && AH.isApproved && AH.isApproved() && AH.isAdmin && !AH.isAdmin());
+    if (want && !link) {
+      link = document.createElement('a');
+      link.className = 'prog-link';
+      link.href = 'progress.html';
+      link.setAttribute('data-progress-link', '');
+      link.setAttribute('title', '\u062a\u0642\u062f\u0645\u064a');
+      link.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15l4-5 3 3 4-6"/></svg><b>\u062a\u0642\u062f\u0645\u064a</b>';
+      var chip = nav.querySelector('[data-authchip]');
+      nav.insertBefore(link, chip || null);
+    } else if (!want && link && link.parentNode) {
+      link.parentNode.removeChild(link);
+    }
+  }
+  AH.on(paintProgressLink);
 
   /* --------------------------------------------------------------- icons */
   var IC = {
