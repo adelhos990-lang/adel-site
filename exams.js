@@ -161,20 +161,33 @@
           for (var m = 0; m < lectures.length; m++) { if (String(lectures[m].id) === String(ex.lecture)) { lec = lectures[m]; break; } }
         }
         var accounts = !!(window.AH && AH.enabled && AH.enabled() && AH.isApproved && AH.isApproved());
-        var prep = (accounts && AH.getResults)
-          ? AH.getResults().then(function (res) {
-              var n = 0;
-              (res || []).forEach(function (x) { if (String(x.examId) === String(ex.id)) n++; });
-              return { attempt: n + 1, seed: (AH.uid() || 'me') + '|' + ex.id + '|' + (n + 1) };
-            })
-          : Promise.resolve({ attempt: 1, seed: 'anon|' + ex.id + '|1' });
 
-        return prep.then(function (info) {
-          buildExam(page, ex, qs, {
-            passMark: passMarkOf(ex), exGrade: exGrade, gPage: gPage, lec: lec,
-            startedAt: startedAt, attempt: info.attempt, seed: info.seed, accounts: accounts
+        function startExam() {
+          var prep = (accounts && AH.getResults)
+            ? AH.getResults().then(function (res) {
+                var n = 0;
+                (res || []).forEach(function (x) { if (String(x.examId) === String(ex.id)) n++; });
+                return { attempt: n + 1, seed: (AH.uid() || 'me') + '|' + ex.id + '|' + (n + 1) };
+              })
+            : Promise.resolve({ attempt: 1, seed: 'anon|' + ex.id + '|1' });
+
+          return prep.then(function (info) {
+            buildExam(page, ex, qs, {
+              passMark: passMarkOf(ex), exGrade: exGrade, gPage: gPage, lec: lec,
+              startedAt: startedAt, attempt: info.attempt, seed: info.seed, accounts: accounts
+            });
           });
-        });
+        }
+
+        /* الحصة متقفلة بكود؟ مفيش امتحان قبل الكود — حتى لو الطالب فتح لينك الامتحان على طول */
+        var isTeacher = !!(window.AH && AH.isAdmin && AH.isAdmin());
+        if (accounts && !isTeacher && lec && String(lec.access || '') === 'code') {
+          return AH.getUnlock(lec.id).catch(function () { return null; }).then(function (un) {
+            if (un) return startExam();
+            location.replace('lecture.html?id=' + encodeURIComponent(lec.id));
+          });
+        }
+        return startExam();
       })
       .catch(function () {
         page.innerHTML = emptyBox('مش قادر أحمّل الامتحان', 'جرّب تحديث الصفحة.');
