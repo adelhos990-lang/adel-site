@@ -254,6 +254,7 @@
       link.parentNode.removeChild(link);
     }
   }
+  AH.on(paintChips);
   AH.on(paintProgressLink);
 
   /* --------------------------------------------------------------- icons */
