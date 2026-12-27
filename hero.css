@@ -1,0 +1,33 @@
+/* ==========================================================================
+   الهيرو: لوكاب «Mr. Adel Hossam» بدل العنوان والفقرة + السطر اللي تحته
+   ========================================================================== */
+
+.hero-brand{margin:14px 0 0;text-align:center}
+
+.hero-lockup{display:block;width:min(100%,420px);height:auto;margin:0 auto}
+.hero-lockup.is-dark{display:none}
+html[data-theme="dark"] .hero-lockup{display:none}
+html[data-theme="dark"] .hero-lockup.is-dark{display:block}
+
+/* السطر التحتاني — أصغر من اللوكاب، بلون هادي */
+.hero-line{
+  margin:18px auto 0;
+  max-width:34ch;
+  text-align:center;
+  font-family:var(--font-ar);
+  font-size:16px;
+  font-weight:600;
+  line-height:1.65;
+  color:var(--teal-d);
+}
+html[data-theme="dark"] .hero-line{color:var(--muted)}
+
+/* الأيبُرو يتوسّط مع اللوكاب */
+.hero-grid > div:first-child > .eyebrow{
+  display:block;width:fit-content;margin-inline:auto;text-align:center;
+}
+
+@media (max-width:559px){
+  .hero-lockup{width:min(100%,300px)}
+  .hero-line{font-size:15px;margin-top:16px}
+}

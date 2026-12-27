@@ -21,6 +21,8 @@
 <link href="https://fonts.googleapis.com/css2?family=Baloo+Bhaijaan+2:wght@600;700;800&family=Tajawal:wght@700;800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css?v=21" id="cssLight">
 <link rel="stylesheet" href="theme-dark.css?v=21" id="cssDark" disabled>
+<link rel="stylesheet" href="hero.css?v=22">
+<link rel="stylesheet" href="brand.css?v=22">
 <script>try{if(localStorage.getItem('ah-theme')==='dark'){document.getElementById('cssLight').disabled=true;document.getElementById('cssDark').disabled=false;document.documentElement.setAttribute('data-theme','dark');}}catch(e){}</script>
 </head>
 <body>
@@ -28,8 +30,11 @@
 <header class="topbar">
   <div class="wrap">
     <a class="brand" href="index.html">
-      <span class="mark">AH</span>
-      <span class="txt"><b data-site="name_ar">عادل حسام</b><span>ENGLISH &amp; MATH</span></span>
+      <span class="mark"><img class="ah-b ah-b-light" src="assets/badge-ah-light.png" alt="" width="128" height="128"><img class="ah-b ah-b-dark" src="assets/badge-ah-dark.png" alt="" width="128" height="128"></span>
+      <span class="ah-lw">
+        <span class="ah-name"><span class="ah-mr">Mr.</span><span class="ah-nm">Adel&nbsp;<span class="ah-hl">Hossam</span></span></span>
+        <span class="ah-sub">ENGLISH &amp; MATH</span>
+      </span>
     </a>
     <nav class="topnav">
       <a href="index.html" class="home">الرئيسية</a>
@@ -51,8 +56,12 @@
     <div class="wrap hero-grid">
       <div>
         <span class="eyebrow"><i></i>أهلاً بيك في منصة مستر عادل</span>
-        <h1>أنا <span class="grad" data-site="name_ar">عادل حسام</span></h1>
-        <p class="lead"><b data-site="title_ar">مدرس اللغة الإنجليزية والرياضيات</b> — <span data-site="tagline_ar">شرح مبسّط، ملفات واضحة، ومتابعة لحد الامتحان.</span></p>
+        <h1 class="ah-sr">أنا عادل حسام — مدرس اللغة الإنجليزية والرياضيات</h1>
+        <div class="hero-brand">
+          <img class="hero-lockup" src="assets/hero-lockup-light.png" alt="" aria-hidden="true" width="1688" height="501">
+          <img class="hero-lockup is-dark" src="assets/hero-lockup-dark.png" alt="" aria-hidden="true" width="1688" height="501">
+          <p class="hero-line">معاك خطوة بخطوة لحد باب اللجنة ❤</p>
+        </div>
         <div class="hero-actions">
           <a class="btn btn-gold" href="#grade">
             يلا نبدأ — اختار صفك
@@ -188,5 +197,6 @@
 <script src="site.js?v=19"></script>
 <script src="hero-glow.js?v=1"></script>
 <script src="theme.js?v=19"></script>
+<script src="reveal.js?v=22" defer></script>
 </body>
 </html>
