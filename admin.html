@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Baloo+Bhaijaan+2:wght@600;700;800&family=Tajawal:wght@700;800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="admin.css?v=19">
+<link rel="stylesheet" href="admin.css?v=20">
 </head>
 <body>
 
@@ -298,6 +298,12 @@
           <div id="stList"><p class="note">بجيب الطلاب…</p></div>
         </div>
 
+        <div class="card hidden" id="stDelCard">
+          <h2>الطلاب المتشالين <span class="badge bad" id="stDelCount">0</span></h2>
+          <p class="hint">الحسابات دي ممنوعة من الدخول. لو غلطت في واحد، دوس «رجّعه» وهو هيرجع يطلب موافقة من جديد.</p>
+          <div id="stDelList"></div>
+        </div>
+
         <div class="card">
           <h2>تأمين المحتوى</h2>
           <p class="hint">لينكات اليوتيوب وأسئلة الامتحانات بتتخزن في Firestore بدل الريبو العام، عشان محدش يوصلها من غير حساب متوافق عليه.</p>
@@ -317,9 +323,20 @@
   </div>
 </div>
 
+<div class="modal hidden" id="delModal" role="dialog" aria-modal="true" aria-labelledby="delTitle">
+  <div class="modal-card">
+    <h3 id="delTitle">مسح الطالب</h3>
+    <p id="delText"></p>
+    <div class="actions">
+      <button class="btn btn-danger" id="delYes" type="button">امسح نهائي</button>
+      <button class="btn btn-ghost" id="delNo" type="button">إلغاء</button>
+    </div>
+  </div>
+</div>
+
 <div class="toast" id="toast"></div>
 <script src="firebase-config.js?v=18"></script>
-<script src="auth.js?v=19"></script>
-<script src="admin.js?v=20"></script>
+<script src="auth.js?v=20"></script>
+<script src="admin.js?v=21"></script>
 </body>
 </html>
