@@ -1,5 +1,5 @@
 /* Adel Hossam site — service worker (offline shell, fresh data) */
-var CACHE = 'ah-site-v21';
+var CACHE = 'ah-site-v22';
 var SHELL = [
   './', './index.html', './secondary-three.html', './secondary-two.html', './lecture.html',
   './exam.html', './login.html', './progress.html', './style.css', './theme-dark.css', './theme.js',
