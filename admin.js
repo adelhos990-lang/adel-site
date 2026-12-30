@@ -1087,25 +1087,108 @@
   function statusBadge(u) {
     if (u.status === 'approved') return '<span class="badge ok">مفعّل</span>';
     if (u.status === 'pending') return '<span class="badge wait">مستني</span>';
+    if (u.status === 'deleted') return '<span class="badge bad">متشال</span>';
     return '<span class="badge bad">مرفوض</span>';
   }
 
   function renderStudents() {
     var box = el('stList');
     if (!box) return;
-    if (!students.length) { box.innerHTML = '<p class="note">لسه مفيش طلاب مسجلين.</p>'; return; }
-    box.innerHTML = students.map(function (u) {
+    var live = students.filter(function (u) { return u.status !== 'deleted'; });
+    if (!live.length) { box.innerHTML = '<p class="note">لسه مفيش طلاب مسجلين.</p>'; renderDeleted(); return; }
+    box.innerHTML = live.map(function (u) {
       return '<div class="stu" data-uid="' + esc(u.uid) + '">' +
+        '<div class="stu-top">' +
         '<button class="stu-head" type="button">' +
         '<span class="av">' + esc(String(u.name || '?').slice(0, 1)) + '</span>' +
         '<span class="stu-main"><b>' + esc(u.name || 'بدون اسم') + '</b><span>' + esc(u.email || '') + ' · انضم ' + esc(AH.fmtDay(u.createdAt)) + '</span></span>' +
         statusBadge(u) +
         '<span class="stu-sum" data-sum></span>' +
         '</button>' +
+        '<button class="btn btn-danger btn-sm stu-del" type="button" data-delbtn title="مسح الطالب من المنصة">مسح</button>' +
+        '</div>' +
         '<div class="stu-body" hidden></div></div>';
     }).join('');
     $$('.stu-head', box).forEach(function (h) {
-      h.addEventListener('click', function () { toggle(h.parentNode); });
+      h.addEventListener('click', function () { toggle(h.parentNode.parentNode); });
+    });
+    $$('[data-delbtn]', box).forEach(function (b) {
+      b.addEventListener('click', function (e) {
+        e.preventDefault(); e.stopPropagation();
+        var row = b.closest('.stu');
+        if (!row) return;
+        var uid = row.getAttribute('data-uid');
+        var u = null;
+        for (var i = 0; i < students.length; i++) { if (String(students[i].uid) === String(uid)) { u = students[i]; break; } }
+        if (u) askDelete(u);
+      });
+    });
+    renderDeleted();
+  }
+
+  /* ------------------------------------------------- الطلاب المتشالين */
+  function renderDeleted() {
+    var card = el('stDelCard'), box = el('stDelList'), cnt = el('stDelCount');
+    if (!card || !box) return;
+    var list = students.filter(function (u) { return u.status === 'deleted'; });
+    if (cnt) cnt.textContent = list.length;
+    if (!list.length) { card.classList.add('hidden'); box.innerHTML = ''; return; }
+    card.classList.remove('hidden');
+    box.innerHTML = list.map(function (u) {
+      return '<div class="item" data-del="' + esc(u.uid) + '">' +
+        '<div class="n">' + esc(String(u.name || '?').slice(0, 1)) + '</div>' +
+        '<div class="t"><b>' + esc(u.name || 'بدون اسم') + '</b><span>' + esc(u.email || '') +
+        (u.deletedAt ? ' · اتشال ' + esc(AH.fmtWhen(u.deletedAt)) : ' · متشال') + '</span></div>' +
+        '<div class="ops"><button class="btn btn-ghost btn-sm" data-restore type="button">رجّعه</button></div></div>';
+    }).join('');
+    $$('[data-restore]', box).forEach(function (b) {
+      b.addEventListener('click', function () {
+        var row = b.closest('[data-del]');
+        if (!row) return;
+        var uid = row.getAttribute('data-del');
+        b.disabled = true; b.textContent = 'لحظة…';
+        AH.restoreStudent(uid).then(function () {
+          if (window.AH_ADMIN) AH_ADMIN.toast('رجّعته ✓ — هيرجع يطلب موافقة من جديد');
+          loadStudents(true);
+        }).catch(function (e) {
+          b.disabled = false; b.textContent = 'رجّعه';
+          if (window.AH_ADMIN) AH_ADMIN.toast((e && e.message) || 'مش قادر أرجّعه.', 'err');
+        });
+      });
+    });
+  }
+
+  /* ------------------------------------------------- مسح طالب (تأكيد) */
+  var delTarget = null;
+
+  function askDelete(u) {
+    var m = el('delModal'), t = el('delText'), yes = el('delYes');
+    if (!m || !t) return;
+    delTarget = u;
+    t.innerHTML = 'متأكد إنك عايز تمسح <b>' + esc(u.name || u.email || 'الطالب') + '</b>؟<br>' +
+      'هيتشال من المنصة ومش هيقدر يدخل تاني ولا يفتح أي حصة، ومشاهداته ودرجاته هتتشال معاه. ' +
+      'الحساب اللي في Firebase مش بيتشال، بس القفل من هنا بيمنعه من الدخول خالص.';
+    if (yes) { yes.disabled = false; yes.textContent = 'امسح نهائي'; }
+    m.classList.remove('hidden');
+  }
+
+  function closeDelete() {
+    var m = el('delModal');
+    if (m) m.classList.add('hidden');
+    delTarget = null;
+  }
+
+  function doDelete() {
+    if (!delTarget) return;
+    var u = delTarget, yes = el('delYes');
+    if (yes) { yes.disabled = true; yes.textContent = 'بمسح…'; }
+    AH.deleteStudent(u.uid, u.name).then(function () {
+      closeDelete();
+      if (window.AH_ADMIN) AH_ADMIN.toast('اتمسح ✓ مش هيقدر يدخل تاني');
+      loadStudents(true);
+    }).catch(function (e) {
+      if (yes) { yes.disabled = false; yes.textContent = 'امسح نهائي'; }
+      if (window.AH_ADMIN) AH_ADMIN.toast((e && e.message) || 'مش قادر أمسح الطالب.', 'err');
     });
   }
 
@@ -1423,6 +1506,11 @@
     if (window.AH_ADMIN && AH_ADMIN.mergeExams) AH_ADMIN.mergeExams();
     countExamDocs();
     var rl = el('stReload'); if (rl) rl.addEventListener('click', function () { loadStudents(true); countUnsecure(); });
+    var dYes = el('delYes'); if (dYes) dYes.addEventListener('click', doDelete);
+    var dNo = el('delNo'); if (dNo) dNo.addEventListener('click', closeDelete);
+    var dM = el('delModal');
+    if (dM) dM.addEventListener('click', function (e) { if (e.target === dM) closeDelete(); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeDelete(); });
     var all = el('stAll'); if (all) all.addEventListener('click', loadAll);
     var go = el('stSecureGo'); if (go) go.addEventListener('click', secureVideos);
     var gx = el('stSecureExams'); if (gx) gx.addEventListener('click', secureExamQuestions);
