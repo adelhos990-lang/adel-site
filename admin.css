@@ -183,3 +183,15 @@ h2 .badge{margin-inline-start:6px;font-size:12px;padding:2px 10px}
   .ansrow{padding:9px 10px;padding-inline-end:24px}
   .ansa,.ansc{padding-inline-start:0}
 }
+
+/* ---------- مسح طالب ---------- */
+.stu-top{display:flex;align-items:center;gap:8px}
+.stu-top .stu-head{flex:1 1 auto;min-width:0}
+.stu-del{flex:0 0 auto;margin-inline-end:12px}
+.modal{position:fixed;inset:0;z-index:80;background:rgba(7,12,22,.55);display:grid;place-items:center;padding:16px}
+.modal-card{background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:22px;width:100%;max-width:430px;
+  box-shadow:0 24px 60px -20px rgba(7,12,22,.45)}
+.modal-card h3{margin:0 0 10px;font-family:var(--font-dis);font-size:17px;color:var(--err)}
+.modal-card p{margin:0;font-size:13.5px;color:var(--muted);line-height:1.85}
+.modal-card p b{color:var(--text);font-weight:700}
+@media(max-width:520px){.stu-del{margin-inline-end:8px;padding:6px 10px;font-size:12px}}
