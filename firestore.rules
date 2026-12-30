@@ -105,7 +105,8 @@ service cloud.firestore {
         && request.resource.data.lectureId == resource.data.lectureId
         && request.resource.data.part == resource.data.part;
 
-      allow delete: if false;
+      /* المستر بس يقدر يمسح مشاهدة — بيتستخدم لما يمسح طالب من لوحة التحكم */
+      allow delete: if isAdmin();
     }
 
     /* ---------------- نتيجة الامتحان ---------------- */
@@ -126,7 +127,9 @@ service cloud.firestore {
         && request.resource.data.finishedAt is timestamp
         && request.resource.data.finishedAt >= request.resource.data.startedAt;
 
-      allow update, delete: if false;
+      allow update: if false;
+      /* المستر بس يقدر يمسح محاولة — بيتستخدم لما يمسح طالب من لوحة التحكم */
+      allow delete: if isAdmin();
     }
 
     /* ---------------- الحصص اللي الطالب فتحها بكود ---------------- */
