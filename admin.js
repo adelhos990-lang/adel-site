@@ -1061,7 +1061,8 @@
     box.innerHTML = list.map(function (u) {
       return '<div class="item" data-pend="' + esc(u.uid) + '">' +
         '<div class="n">' + esc(String(u.name || '?').slice(0, 1)) + '</div>' +
-        '<div class="t"><b>' + esc(u.name || 'بدون اسم') + '</b><span>' + esc(u.email || '') + ' · ' + esc(AH.fmtWhen(u.createdAt)) + '</span></div>' +
+        '<div class="t"><b>' + esc(u.name || 'بدون اسم') + '</b><span>' + esc(u.email || '') + ' · ' + esc(AH.fmtWhen(u.createdAt)) + '</span>' +
+        (u.phone ? '<span dir="ltr">' + esc(u.phone) + '</span>' : '') + '</div>' +
         '<div class="ops"><button class="btn btn-gold btn-sm" data-ok type="button">موافق</button>' +
         '<button class="btn btn-danger btn-sm" data-no type="button">ارفض</button></div></div>';
     }).join('');
@@ -1101,7 +1102,8 @@
         '<div class="stu-top">' +
         '<button class="stu-head" type="button">' +
         '<span class="av">' + esc(String(u.name || '?').slice(0, 1)) + '</span>' +
-        '<span class="stu-main"><b>' + esc(u.name || 'بدون اسم') + '</b><span>' + esc(u.email || '') + ' · انضم ' + esc(AH.fmtDay(u.createdAt)) + '</span></span>' +
+        '<span class="stu-main"><b>' + esc(u.name || 'بدون اسم') + '</b><span>' + esc(u.email || '') + ' · انضم ' + esc(AH.fmtDay(u.createdAt)) + '</span>' +
+        (u.phone ? '<span class="stu-phone" dir="ltr">' + esc(u.phone) + '</span>' : '') + '</span>' +
         statusBadge(u) +
         '<span class="stu-sum" data-sum></span>' +
         '</button>' +
@@ -1235,8 +1237,14 @@
     });
   }
 
-  function detailHTML(d) {
+  function detailHTML(d, p) {
     var v = d.views || [], r = d.results || [], u = d.unlocks || [];
+    p = p || {};
+    var info = '<div class="stu-sec"><h4>بيانات الطالب</h4>' +
+      '<div class="stu-row"><span class="stu-k">الاسم</span><span class="stu-v">' + esc(p.name || '—') + '</span></div>' +
+      '<div class="stu-row"><span class="stu-k">الإيميل</span><span class="stu-v" dir="ltr">' + esc(p.email || '—') + '</span></div>' +
+      '<div class="stu-row"><span class="stu-k">الموبايل</span><span class="stu-v" dir="ltr">' +
+        (p.phone ? '<a href="tel:' + esc(p.phone) + '">' + esc(p.phone) + '</a>' : 'مش مسجل') + '</span></div></div>';
     var vh = v.length ? v.map(function (x) {
       var t = (x.lectureTitle || x.lectureId || 'محاضرة');
       var pt = x.partTitle ? ' — ' + x.partTitle : ' — الجزء ' + ((+x.part || 0) + 1);
@@ -1265,7 +1273,8 @@
         ' <span class="badge ok">فتحة ' + (+x.round || 1) + '</span></span>' +
         '<span class="stu-v">كود <bdi>' + esc(AH.prettyCode(x.code || '')) + '</bdi> · ' + esc(AH.fmtWhen(x.at)) + '</span></div>';
     }).join('') : '<p class="note">لسه مفتحش أي حصة بكود.</p>';
-    return '<div class="stu-sec"><h4>حصص فتحها بكود <span>' + u.length + '</span></h4>' + uh + '</div>' +
+    return info +
+      '<div class="stu-sec"><h4>حصص فتحها بكود <span>' + u.length + '</span></h4>' + uh + '</div>' +
       '<div class="stu-sec"><h4>المشاهدات <span>' + v.length + '</span></h4>' + vh + '</div>' +
       '<div class="stu-sec"><h4>الامتحانات <span>' + r.length + '</span></h4>' + rh + '</div>';
   }
@@ -1276,11 +1285,13 @@
     if (!body) return;
     if (!body.hidden) { body.hidden = true; stu.classList.remove('open'); return; }
     body.hidden = false; stu.classList.add('open');
-    if (loaded[uid]) { body.innerHTML = detailHTML(loaded[uid]); wireSheets(body); return; }
+    var prof = null;
+    for (var i = 0; i < students.length; i++) { if (String(students[i].uid) === String(uid)) { prof = students[i]; break; } }
+    if (loaded[uid]) { body.innerHTML = detailHTML(loaded[uid], prof); wireSheets(body); return; }
     body.innerHTML = '<p class="note">بجيب البيانات…</p>';
     AH.studentData(uid).then(function (d) {
       loaded[uid] = d;
-      body.innerHTML = detailHTML(d);
+      body.innerHTML = detailHTML(d, prof);
       wireSheets(body);
       var sum = stu.querySelector('[data-sum]');
       if (sum) sum.textContent = summary(d);
@@ -1320,7 +1331,7 @@
         var stu = $('.stu[data-uid="' + u.uid + '"]');
         if (stu) {
           var body = stu.querySelector('.stu-body');
-          if (body && !body.hidden) { body.innerHTML = detailHTML(d); wireSheets(body); }
+          if (body && !body.hidden) { body.innerHTML = detailHTML(d, u); wireSheets(body); }
           var sum = stu.querySelector('[data-sum]');
           if (sum) sum.textContent = summary(d);
         }
