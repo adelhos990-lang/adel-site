@@ -318,6 +318,16 @@
       '<div class="gate-actions"><a class="btn btn-gold" href="#" data-gate-wa>كلّم المستر</a></div>' +
       '<button class="gate-out" type="button" data-gate-out>خروج من الحساب</button>');
   }
+  function deletedHTML(p) {
+    return wrapHTML(
+      '<div class="gate-ico bad">' + IC.x + '</div>' +
+      '<h2>الحساب ده اتشال من المنصة</h2>' +
+      '<p class="gate-sub">الحساب ده مش موجود على المنصة خلاص، ومش هتقدر تفتح أي حصة أو امتحان بيه. ' +
+      'لو عايز ترجع تاني، كلّم المستر عادل على واتساب وهو هيظبط وضعك.</p>' +
+      '<div class="gate-meta">' + AH.esc((p && p.email) || '') + '</div>' +
+      '<div class="gate-actions"><a class="btn btn-gold" href="#" data-gate-wa>كلّم المستر</a></div>' +
+      '<button class="gate-out" type="button" data-gate-out>خروج من الحساب</button>');
+  }
 
   function waLink(el) {
     if (!el) return;
@@ -402,6 +412,17 @@
         waLink(container.querySelector('[data-gate-wa]'));
         var o1 = container.querySelector('[data-gate-out]');
         if (o1) o1.addEventListener('click', function () { AH.signOut(); });
+        return;
+      }
+
+      /* حساب اتشال من المنصة — قافل خالص لحد ما المستر يرجّعه */
+      if (state.status === 'deleted') {
+        if (lastKey === 'del') return;
+        lastKey = 'del';
+        container.innerHTML = deletedHTML(state.profile);
+        waLink(container.querySelector('[data-gate-wa]'));
+        var o3 = container.querySelector('[data-gate-out]');
+        if (o3) o3.addEventListener('click', function () { AH.signOut(); });
         return;
       }
 
@@ -673,6 +694,55 @@
     var patch = { status: status };
     if (status === 'approved') patch.approvedAt = AH.serverTimestamp();
     return AH.db.collection('users').doc(uid).update(patch);
+  };
+
+  /* مسح طالب من المنصة (للمستر بس).
+     1) بنقفل الحساب الأول: status = 'deleted' — من اللحظة دي الطالب مش بيدخل
+        ولا بيفتح حصة، لأنه مش approved. الحساب نفسه في Firebase Authentication
+        مش بيتشال من المتصفح، فالقفل ده هو اللي بيمنعه.
+     2) بنمسح كل اللي تحت الطالب: المشاهدات، نتايج الامتحانات، الحصص المفتوحة. */
+  AH.deleteStudent = function (uid, name) {
+    if (!AH.db) return Promise.reject(new Error('no db'));
+    if (!AH.isAdmin()) return Promise.reject(new Error('الأمر ده للمستر بس.'));
+    if (!uid) return Promise.reject(new Error('مفيش حساب.'));
+    var base = AH.db.collection('users').doc(String(uid));
+    var patch = {
+      status: 'deleted',
+      deletedAt: AH.serverTimestamp(),
+      deletedBy: String(AH.adminEmail || '')
+    };
+    if (name) patch.deletedName = String(name).slice(0, 80);
+    return base.update(patch).then(function () {
+      var subs = ['views', 'results', 'unlocks'];
+      var removed = 0, kept = 0;
+      return Promise.all(subs.map(function (c) {
+        return base.collection(c).get().then(function (qs) {
+          var jobs = [];
+          qs.forEach(function (d) {
+            jobs.push(base.collection(c).doc(d.id).delete().then(
+              function () { removed++; },
+              function () { kept++; }
+            ));
+          });
+          return Promise.all(jobs);
+        }).catch(function () {});
+      })).then(function () {
+        return { removed: removed, kept: kept };
+      });
+    });
+  };
+
+  /* رجّع طالب متشال: بيرجع «مستني موافقة» تاني، والمستر يوافق من طلبات التسجيل */
+  AH.restoreStudent = function (uid) {
+    if (!AH.db) return Promise.reject(new Error('no db'));
+    if (!AH.isAdmin()) return Promise.reject(new Error('الأمر ده للمستر بس.'));
+    return AH.db.collection('users').doc(String(uid)).update({
+      status: 'pending',
+      deletedAt: null,
+      deletedBy: null,
+      deletedName: null,
+      restoredAt: AH.serverTimestamp()
+    });
   };
 
   AH.studentData = function (uid) {
