@@ -188,17 +188,27 @@
   }
   AH.authError = authError;
 
-  AH.signUp = function (name, email, pass) {
+  AH.signUp = function (name, email, pass, phone) {
     name = String(name || '').trim();
     email = String(email || '').trim();
+    var ph = String(phone || '').replace(/[^\d]/g, '');
     creating = true;
     return AH.auth.createUserWithEmailAndPassword(email, pass).then(function (cred) {
       var isTeacher = !!AH.adminEmail && email.toLowerCase() === AH.adminEmail;
-      return AH.db.collection('users').doc(cred.user.uid).set({
+      var doc = {
         name: name || email.split('@')[0],
         email: email,
         status: isTeacher ? 'approved' : 'pending',
         createdAt: AH.serverTimestamp()
+      };
+      if (ph) doc.phone = ph;
+      var ref = AH.db.collection('users').doc(cred.user.uid);
+      return ref.set(doc).catch(function (e) {
+        /* لو القواعد رفضت خانة الموبايل لأي سبب، نسجّل الحساب من غيرها
+           بدل ما نضيّع التسجيل كله */
+        if (!ph || !e || e.code !== 'permission-denied') throw e;
+        delete doc.phone;
+        return ref.set(doc);
       });
     }).then(function () {
       creating = false;
@@ -292,6 +302,8 @@
       '<input id="gateEmail" name="email" type="email" autocomplete="email" placeholder="you@example.com" required>' +
       '<label for="gatePass">الباسورد</label>' +
       '<input id="gatePass" name="pass" type="password" autocomplete="current-password" placeholder="٦ حروف على الأقل" required>' +
+      '<label data-gate-only="up" for="gatePhone">رقم الموبايل (واتساب)</label>' +
+      '<input id="gatePhone" name="phone" type="tel" inputmode="numeric" autocomplete="tel" placeholder="01xxxxxxxxx" maxlength="15" data-gate-only="up">' +
       '<div class="gate-err" data-gate-err hidden></div>' +
       '<button class="btn btn-gold" type="submit" data-gate-go>دخول</button>' +
       '</form>' +
@@ -390,6 +402,8 @@
           var name = (form.querySelector('#gateName').value || '').trim();
           var email = (form.querySelector('#gateEmail').value || '').trim();
           var pass = (form.querySelector('#gatePass').value || '');
+          var phoneEl = form.querySelector('#gatePhone');
+          var phone = String((phoneEl && phoneEl.value) || '').replace(/[^\d]/g, '');
           function fail(msg) {
             err.textContent = msg; err.hidden = false;
             btn.disabled = false; btn.textContent = mode === 'up' ? 'اعمل الحساب' : 'دخول';
@@ -398,8 +412,11 @@
           if (!email || email.indexOf('@') < 1) return fail('اكتب ايميل صح.');
           if (pass.length < 6) return fail('الباسورد ٦ حروف على الاقل.');
           if (mode === 'up' && !name) return fail('اكتب اسمك.');
+          if (mode === 'up' && !/^01[0125]\d{8}$/.test(phone)) {
+            return fail('اكتب رقم موبايل مصري صح — ١١ رقم يبدأ بـ 010 أو 011 أو 012 أو 015.');
+          }
           btn.disabled = true; btn.textContent = 'لحظة…';
-          var p = mode === 'up' ? AH.signUp(name, email, pass) : AH.signIn(email, pass);
+          var p = mode === 'up' ? AH.signUp(name, email, pass, phone) : AH.signIn(email, pass);
           p.catch(function (e) { fail(authError(e)); });
         });
         return;
